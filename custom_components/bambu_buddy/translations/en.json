@@ -1,0 +1,938 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Bambuddy",
+        "description": "Step 1 of 5. Enter the address you open Bambuddy with in your browser.",
+        "data": {
+          "url": "Address",
+          "verify_ssl": "Verify the SSL certificate"
+        },
+        "data_description": {
+          "url": "For example 192.168.1.50:8050 or https://bambuddy.example.com",
+          "verify_ssl": "Only matters for an https address. Turn it off for a self-signed certificate."
+        }
+      },
+      "access": {
+        "title": "Access",
+        "description": "Step 2 of 5. Bambuddy {version} answered. Home Assistant needs an API key. Sign in and it creates the key itself, or enter one you created in Bambuddy.",
+        "menu_options": {
+          "login": "Sign in with my Bambuddy user",
+          "api_key": "Enter an API key"
+        }
+      },
+      "login": {
+        "title": "Sign in to Bambuddy",
+        "description": "Home Assistant signs in once, creates the API key \"Home Assistant\" and forgets name and password.",
+        "data": {
+          "username": "User name",
+          "password": "Password"
+        }
+      },
+      "two_factor": {
+        "title": "Second factor",
+        "description": "Enter the code from your authenticator app, or the one Bambuddy sent by mail.",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "api_key": {
+        "title": "API key",
+        "description": "Create the key in Bambuddy ({url}) under Settings, API Keys. It needs \"Read Status\". With \"Control Printer\" the printers can be controlled from Home Assistant, with \"Access Cloud\" MakerWorld works.",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "printers": {
+        "title": "Printers",
+        "description": "Step 3 of 5. These printers are set up in Bambuddy. Untick the ones Home Assistant should not show.\n\nThe key may: control printers {control}, show the camera {camera}, use the Bambu account {cloud}.",
+        "data": {
+          "printers": "Printers"
+        }
+      },
+      "cloud": {
+        "title": "Bambu account for MakerWorld",
+        "description": "Step 4 of 5. Bambuddy has no Bambu account for this user yet. MakerWorld needs one. Sign in here or skip this step. The password goes to Bambuddy and is not stored in Home Assistant.",
+        "data": {
+          "email": "E-mail of the Bambu account",
+          "password": "Password",
+          "region": "Region",
+          "skip": "Skip, connect later in Bambuddy"
+        }
+      },
+      "cloud_code": {
+        "title": "Confirmation code",
+        "description": "Bambu Lab sent a code to {email}, or asks for the one from your authenticator app.",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "scope": {
+        "title": "What to show",
+        "description": "Step 5 of 5. Printers chosen: {printers}. Control {control}, camera {camera}, Bambu account connected {account}.\n\nAfter this the card \"Bambu Buddy\" is ready in every dashboard under Add card.",
+        "data": {
+          "camera": "Camera",
+          "queue": "Queue",
+          "maintenance": "Maintenance",
+          "statistics": "Statistics",
+          "auto_acknowledge_minutes": "Cancelled print back to idle after"
+        },
+        "data_description": {
+          "auto_acknowledge_minutes": "0: never by itself. Finished and failed prints always wait for \"Plate cleared\"."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New API key",
+        "description": "Bambuddy at {url} no longer accepts the stored key. Create a new one in Bambuddy and enter it here.",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "reconfigure": {
+        "title": "New address",
+        "description": "Where Bambuddy is reachable now. The key stays.",
+        "data": {
+          "url": "Address",
+          "verify_ssl": "Verify the SSL certificate"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Bambuddy does not answer at this address.",
+      "invalid_url": "This is not a valid address.",
+      "invalid_auth": "Bambuddy does not know this key, or it is disabled or expired.",
+      "missing_permission": "The key may not read printers. Create a key with \"Read Status\".",
+      "invalid_login": "User name or password is wrong.",
+      "invalid_code": "The code is wrong or expired.",
+      "cloud_failed": "Bambu Lab refused the sign-in. Check e-mail, password and region.",
+      "other_bambuddy": "The Bambuddy at this address does not know the stored key. It is another server."
+    },
+    "abort": {
+      "already_configured": "This Bambuddy is already set up.",
+      "reauth_successful": "The new key works.",
+      "reconfigure_successful": "The new address works.",
+      "cannot_connect": "Bambuddy stopped answering.",
+      "taken_over": "The entry of the earlier integration \"Bambu\" was taken over with all devices and entities.",
+      "take_over_failed": "The entry of the earlier integration \"Bambu\" could not be taken over. The log says why.",
+      "key_create_denied": "This user may not create API keys. Let an administrator give the permission \"api_keys:create\", or create a key in Bambuddy under Settings, API Keys and start again with \"Enter an API key\"."
+    }
+  },
+  "options": {
+    "step": {
+      "scope": {
+        "data": {
+          "camera": "Camera",
+          "queue": "Queue",
+          "maintenance": "Maintenance",
+          "statistics": "Statistics",
+          "auto_acknowledge_minutes": "Cancelled print back to idle after"
+        },
+        "data_description": {
+          "auto_acknowledge_minutes": "0: never by itself. Finished and failed prints always wait for \"Plate cleared\"."
+        },
+        "title": "What to show"
+      },
+      "init": {
+        "title": "Bambu Buddy",
+        "menu_options": {
+          "printers": "Choose printers",
+          "scope": "What to show"
+        }
+      },
+      "printers": {
+        "title": "Printers",
+        "description": "Ticked printers show in Home Assistant. A printer you untick goes with its AMS units and entities; nothing changes in Bambuddy.",
+        "data": {
+          "printers": "Printers"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Bambuddy does not answer."
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "global": "Global",
+        "china": "China"
+      }
+    },
+    "axis": {
+      "options": {
+        "x": "X (left and right)",
+        "y": "Y (front and back)",
+        "z": "Z (bed)"
+      }
+    },
+    "axes": {
+      "options": {
+        "all": "All axes",
+        "xy": "X and Y",
+        "z": "Z"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "print_status": {
+        "name": "Print status",
+        "state": {
+          "offline": "Offline",
+          "idle": "Idle",
+          "preparing": "Preparing",
+          "printing": "Printing",
+          "paused": "Paused",
+          "finished": "Finished",
+          "cancelled": "Cancelled",
+          "failed": "Failed",
+          "unknown": "Unknown"
+        }
+      },
+      "last_result": {
+        "name": "Last result",
+        "state": {
+          "completed": "Finished",
+          "cancelled": "Cancelled",
+          "failed": "Failed"
+        }
+      },
+      "progress": {
+        "name": "Progress"
+      },
+      "remaining_time": {
+        "name": "Remaining time"
+      },
+      "end_time": {
+        "name": "End time"
+      },
+      "current_layer": {
+        "name": "Current layer"
+      },
+      "total_layers": {
+        "name": "Total layers"
+      },
+      "job_name": {
+        "name": "Job"
+      },
+      "printable_objects": {
+        "name": "Printable objects"
+      },
+      "nozzle_temperature": {
+        "name": "Nozzle temperature"
+      },
+      "left_nozzle_temperature": {
+        "name": "Left nozzle temperature"
+      },
+      "right_nozzle_temperature": {
+        "name": "Right nozzle temperature"
+      },
+      "bed_temperature": {
+        "name": "Bed temperature"
+      },
+      "chamber_temperature": {
+        "name": "Chamber temperature"
+      },
+      "nozzle_type": {
+        "name": "Nozzle type"
+      },
+      "nozzle_diameter": {
+        "name": "Nozzle diameter"
+      },
+      "left_nozzle_type": {
+        "name": "Left nozzle type"
+      },
+      "left_nozzle_diameter": {
+        "name": "Left nozzle diameter"
+      },
+      "right_nozzle_type": {
+        "name": "Right nozzle type"
+      },
+      "right_nozzle_diameter": {
+        "name": "Right nozzle diameter"
+      },
+      "hotend_fan": {
+        "name": "Hotend fan"
+      },
+      "wifi_signal": {
+        "name": "Wi-Fi signal"
+      },
+      "hms_count": {
+        "name": "HMS message count"
+      },
+      "nozzle_rack": {
+        "name": "Nozzle rack {place}",
+        "state": {
+          "empty": "Empty"
+        }
+      },
+      "print_hours": {
+        "name": "Print hours"
+      },
+      "printer_queue": {
+        "name": "Queue"
+      },
+      "ams_humidity": {
+        "name": "Humidity"
+      },
+      "ams_temperature": {
+        "name": "Temperature"
+      },
+      "drying_remaining_time": {
+        "name": "Drying time left"
+      },
+      "drying_temperature": {
+        "name": "Drying temperature"
+      },
+      "total_prints": {
+        "name": "Prints"
+      },
+      "successful_prints": {
+        "name": "Successful prints"
+      },
+      "failed_prints": {
+        "name": "Failed prints"
+      },
+      "cancelled_prints": {
+        "name": "Cancelled prints"
+      },
+      "print_hours_total": {
+        "name": "Print time"
+      },
+      "filament_used": {
+        "name": "Filament used"
+      },
+      "queue": {
+        "name": "Queue"
+      },
+      "active_filament": {
+        "name": "Active filament",
+        "state": {
+          "empty": "Empty",
+          "none": "None"
+        }
+      },
+      "external_spool": {
+        "name": "External spool",
+        "state": {
+          "empty": "Empty"
+        }
+      },
+      "left_external_spool": {
+        "name": "Left external spool",
+        "state": {
+          "empty": "Empty"
+        }
+      },
+      "right_external_spool": {
+        "name": "Right external spool",
+        "state": {
+          "empty": "Empty"
+        }
+      },
+      "tray_1": {
+        "name": "Slot 1",
+        "state": {
+          "empty": "Empty"
+        }
+      },
+      "tray_2": {
+        "name": "Slot 2",
+        "state": {
+          "empty": "Empty"
+        }
+      },
+      "tray_3": {
+        "name": "Slot 3",
+        "state": {
+          "empty": "Empty"
+        }
+      },
+      "tray_4": {
+        "name": "Slot 4",
+        "state": {
+          "empty": "Empty"
+        }
+      },
+      "connected_nozzle": {
+        "name": "Connected nozzle",
+        "state": {
+          "left": "Left",
+          "right": "Right"
+        }
+      },
+      "stage": {
+        "name": "Stage",
+        "state": {
+          "absolute_accuracy_calibration": "Absolute accuracy calibration",
+          "active_arc_fitting": "Active arc fitting",
+          "auto_bed_leveling": "Auto bed leveling",
+          "bed_level_high_temperature": "High temperature auto bed levelling",
+          "bed_level_phase_1": "Auto bed leveling - phase 1",
+          "bed_level_phase_2": "Auto bed leveling - phase 2",
+          "build_plate_alignment_detection": "Build plate alignment detection",
+          "calibrate_birdeye_camera": "Calibrate birdeye camera",
+          "calibrate_nozzle_offset": "Nozzle offset calibration",
+          "calibrating_blade_holder_position": "Calibrating blade holder position",
+          "calibrating_camera_offset": "Calibrating camera offset",
+          "calibrating_cutter_model_offset": "Cutter module offset calibration",
+          "calibrating_detection_nozzle_clumping": "Calibrating the detection position of nozzle clumping",
+          "calibrating_extrusion": "Calibrating extrusion",
+          "calibrating_extrusion_flow": "Calibrating extrusion flow",
+          "calibrating_live_view_camera": "Live View camera calibration",
+          "calibrating_micro_lidar": "Calibrating micro lidar",
+          "calibrating_motor_noise": "Calibrating motor noise",
+          "changing_filament": "Changing filament",
+          "check_absolute_accuracy_after_calibration": "Check accuracy after calibration",
+          "check_absolute_accuracy_before_calibration": "Check accuracy before calibration",
+          "check_birdeye_camera_position": "Auto check: birdeye camera",
+          "check_door_and_cover": "Auto check: door and upper cover",
+          "check_material": "Auto check: material",
+          "check_material_position": "Auto check: material position",
+          "check_plaform": "Auto check: platform",
+          "check_quick_release": "Auto check: quick release lever",
+          "checking_extruder_temperature": "Checking extruder temperature",
+          "cleaning_nozzle_tip": "Cleaning nozzle tip",
+          "cooling_chamber": "Cooling chamber",
+          "cooling_nozzle": "Cooling nozzle",
+          "filament_loading": "Filament loading",
+          "filament_unloading": "Filament unloading",
+          "heatbed_preheating": "Heatbed preheating",
+          "heatbed_stabilizing": "Stabilizing heatbed",
+          "heatbed_surface_foreign_object_detection": "Heatbed surface foreign object detection",
+          "heatbed_underside_foreign_object_detection": "Heatbed underside foreign object detection",
+          "heated_bedcooling": "Heated bed cooling",
+          "heating_chamber": "Heating chamber",
+          "heating_hotend": "Heating hotend",
+          "homing_blade_holder": "Homing blade holder",
+          "homing_toolhead": "Homing toolhead",
+          "hotend_pick_place_test": "Hotend pick and place test",
+          "hotend_type_detection": "Hotend type detection",
+          "identifying_build_plate_type": "Identifying build plate type",
+          "idle": "Idle",
+          "inspecting_first_layer": "Inspecting first layer",
+          "laser_calibration": "Laser calibration",
+          "m400_pause": "M400 pause",
+          "measuring_rotary_attachment": "Measuring rotary attachment",
+          "measuring_surface": "Measuring surface",
+          "motor_noise_showoff": "Motor noise show off",
+          "moving_toolhead_above_purge_chute": "Moving toolhead above purge chute",
+          "moving_toolhead_to_center_of_heatbed": "Moving toolhead to center of heatbed",
+          "paused_ams_lost": "Paused: AMS lost",
+          "paused_chamber_temperature_control_error": "Paused: chamber temp error",
+          "paused_cutter_error": "Paused: cutter error",
+          "paused_filament_runout": "Paused: filament runout",
+          "paused_first_layer_error": "Paused: first layer error",
+          "paused_front_cover_falling": "Paused: front cover",
+          "paused_heat_bed_temperature_malfunction": "Paused: bed temp malfunction",
+          "paused_low_fan_speed_heat_break": "Paused: low heatbreak fan",
+          "paused_nozzle_clog": "Paused: nozzle clog",
+          "paused_nozzle_filament_covered_detected": "Paused: nozzle covered",
+          "paused_nozzle_temperature_malfunction": "Paused: nozzle temp malfunction",
+          "paused_skipped_step": "Paused: skipped steps",
+          "paused_user": "Paused by user",
+          "paused_user_gcode": "Paused: G-code instruction",
+          "pre_extrusion_before_printing": "Pre-extrusion before printing",
+          "preparing_ams": "Preparing AMS",
+          "preparing_hotend": "Preparing hotend",
+          "print_calibration_lines": "Printing calibration lines",
+          "printing": "Printing",
+          "purifying_chamber_air": "Purifying chamber air",
+          "scanning_bed_surface": "Scanning bed surface",
+          "sweeping_xy_mech_mode": "Sweeping XY mech mode",
+          "thermal_preconditioning": "Thermal preconditioning",
+          "unknown": "Unknown",
+          "waiting_chamber_temperature_equalize": "Waiting for chamber temperature to equalize",
+          "waiting_for_heatbed_temperature": "Waiting for bed temperature"
+        }
+      },
+      "maintenance": {
+        "name": "Maintenance",
+        "state": {
+          "ok": "OK",
+          "due_soon": "Due soon",
+          "overdue": "Overdue"
+        }
+      }
+    },
+    "binary_sensor": {
+      "printing": {
+        "name": "Print running"
+      },
+      "online": {
+        "name": "Connection"
+      },
+      "door": {
+        "name": "Door"
+      },
+      "plate_clear_needed": {
+        "name": "Clear the plate"
+      },
+      "hms_errors": {
+        "name": "HMS messages"
+      },
+      "timelapse": {
+        "name": "Timelapse"
+      },
+      "ams_active": {
+        "name": "Active"
+      },
+      "ams_drying": {
+        "name": "Drying"
+      },
+      "cloud_connected": {
+        "name": "Bambu account"
+      }
+    },
+    "button": {
+      "pause": {
+        "name": "Pause print"
+      },
+      "resume": {
+        "name": "Resume print"
+      },
+      "stop": {
+        "name": "Stop print"
+      },
+      "plate_cleared": {
+        "name": "Plate cleared"
+      },
+      "clear_hms": {
+        "name": "Clear HMS messages"
+      },
+      "refresh": {
+        "name": "Refresh status"
+      },
+      "stop_drying": {
+        "name": "Stop drying"
+      }
+    },
+    "light": {
+      "chamber_light": {
+        "name": "Chamber light"
+      }
+    },
+    "fan": {
+      "part_fan": {
+        "name": "Part cooling fan"
+      },
+      "aux_fan": {
+        "name": "Auxiliary fan"
+      },
+      "chamber_fan": {
+        "name": "Chamber fan"
+      },
+      "second_aux_fan": {
+        "name": "Second auxiliary fan"
+      }
+    },
+    "number": {
+      "nozzle_target_temperature": {
+        "name": "Nozzle target temperature"
+      },
+      "left_nozzle_target_temperature": {
+        "name": "Left nozzle target temperature"
+      },
+      "right_nozzle_target_temperature": {
+        "name": "Right nozzle target temperature"
+      },
+      "bed_target_temperature": {
+        "name": "Bed target temperature"
+      },
+      "chamber_target_temperature": {
+        "name": "Chamber target temperature"
+      }
+    },
+    "select": {
+      "print_speed": {
+        "name": "Print speed",
+        "state": {
+          "silent": "Silent",
+          "standard": "Standard",
+          "sport": "Sport",
+          "ludicrous": "Ludicrous"
+        }
+      },
+      "airduct_mode": {
+        "name": "Airduct mode",
+        "state": {
+          "cooling": "Cooling",
+          "heating": "Heating",
+          "laser": "Laser"
+        }
+      },
+      "active_nozzle": {
+        "name": "Active nozzle",
+        "state": {
+          "left": "Left",
+          "right": "Right"
+        }
+      }
+    },
+    "switch": {
+      "ai_monitoring": {
+        "name": "AI print monitoring"
+      },
+      "spaghetti_detection": {
+        "name": "Spaghetti detection"
+      },
+      "first_layer_inspection": {
+        "name": "First layer inspection"
+      },
+      "build_plate_detection": {
+        "name": "Build plate detection"
+      },
+      "pileup_detection": {
+        "name": "Purge chute pile-up detection"
+      },
+      "clumping_detection": {
+        "name": "Nozzle clumping detection"
+      },
+      "air_printing_detection": {
+        "name": "Air printing detection"
+      },
+      "step_loss_recovery": {
+        "name": "Step loss recovery"
+      },
+      "allow_skip_objects": {
+        "name": "Allow skipping objects"
+      },
+      "ams_filament_backup": {
+        "name": "AMS filament backup"
+      }
+    },
+    "camera": {
+      "camera": {
+        "name": "Camera"
+      }
+    },
+    "image": {
+      "cover": {
+        "name": "Cover image"
+      }
+    },
+    "event": {
+      "print_event": {
+        "name": "Print",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Started",
+              "paused": "Paused",
+              "resumed": "Resumed",
+              "finished": "Finished",
+              "cancelled": "Cancelled",
+              "failed": "Failed"
+            }
+          }
+        }
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
+      },
+      "bambuddy_update": {
+        "name": "Bambuddy"
+      }
+    }
+  },
+  "exceptions": {
+    "not_allowed": {
+      "message": "The API key may not do this. It needs \"Control Printer\"."
+    },
+    "command_failed": {
+      "message": "Bambuddy refused: {reason}"
+    },
+    "not_printing": {
+      "message": "No print is running."
+    },
+    "not_paused": {
+      "message": "No print is paused."
+    },
+    "no_job": {
+      "message": "This works only during a print."
+    },
+    "job_running": {
+      "message": "This does not work during a print."
+    },
+    "laser_mode": {
+      "message": "The printer sets this mode itself."
+    },
+    "unknown_device": {
+      "message": "This device does not belong to Bambu Buddy."
+    },
+    "not_an_ams": {
+      "message": "Choose an AMS unit, not the printer."
+    },
+    "not_a_slot": {
+      "message": "Choose the sensor of an AMS slot or an external spool."
+    },
+    "which_bambuddy": {
+      "message": "Several Bambuddy servers are set up: name a device of the one you mean."
+    },
+    "unknown_task": {
+      "message": "The printer has no maintenance task with this number."
+    },
+    "what_to_print": {
+      "message": "Name a library file or an archive."
+    },
+    "which_model": {
+      "message": "Name a MakerWorld address or a model number."
+    }
+  },
+  "issues": {
+    "printer_gone": {
+      "title": "A printer is gone from Bambuddy",
+      "description": "{count} chosen printer(s) no longer exist in Bambuddy. Under Configure, Choose printers, save the list again to remove them here as well."
+    },
+    "read_only": {
+      "title": "Bambu Buddy can only read",
+      "description": "The API key lacks \"Control Printer\": buttons, light, fans and temperatures are missing. Bambuddy cannot add a permission to a key. Create a new key and enter it under Reconfigure."
+    },
+    "cloud_expired": {
+      "title": "The Bambu account has expired",
+      "description": "MakerWorld no longer works. Sign in to the Bambu account again in Bambuddy ({url})."
+    }
+  },
+  "services": {
+    "load_filament": {
+      "name": "Load filament",
+      "description": "Loads the filament of a slot or spool holder.",
+      "fields": {
+        "entity_id": {
+          "name": "Slot",
+          "description": "The sensor of the slot or spool holder."
+        }
+      }
+    },
+    "unload_filament": {
+      "name": "Unload filament",
+      "description": "Pulls the loaded filament back.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Printer"
+        }
+      }
+    },
+    "refresh_rfid": {
+      "name": "Read the spool's chip again",
+      "description": "Reads the chip of the spool in an AMS slot again.",
+      "fields": {
+        "entity_id": {
+          "name": "Slot",
+          "description": "Slot"
+        }
+      }
+    },
+    "start_drying": {
+      "name": "Start drying",
+      "description": "Dries the filament in an AMS 2 Pro or AMS HT.",
+      "fields": {
+        "device_id": {
+          "name": "AMS unit",
+          "description": "AMS unit"
+        },
+        "temperature": {
+          "name": "Temperature",
+          "description": "Temperature"
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Duration"
+        },
+        "filament": {
+          "name": "Filament",
+          "description": "The material, such as PLA. Optional."
+        },
+        "rotate_tray": {
+          "name": "Rotate the spools",
+          "description": "Rotate the spools"
+        }
+      }
+    },
+    "stop_drying": {
+      "name": "Stop drying",
+      "description": "Ends the drying of an AMS unit.",
+      "fields": {
+        "device_id": {
+          "name": "AMS unit",
+          "description": "AMS unit"
+        }
+      }
+    },
+    "get_print_objects": {
+      "name": "Get the job's objects",
+      "description": "Lists the objects of the running job with their numbers.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Printer"
+        }
+      }
+    },
+    "skip_objects": {
+      "name": "Skip objects",
+      "description": "Stops printing the named objects of the running job.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Printer"
+        },
+        "objects": {
+          "name": "Objects",
+          "description": "The numbers from \"Get the job's objects\"."
+        }
+      }
+    },
+    "move_axis": {
+      "name": "Move an axis",
+      "description": "Moves the toolhead or the bed.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Printer"
+        },
+        "axis": {
+          "name": "Axis",
+          "description": "Axis"
+        },
+        "distance": {
+          "name": "Distance",
+          "description": "Distance"
+        }
+      }
+    },
+    "home_axes": {
+      "name": "Home the axes",
+      "description": "Moves the axes to their home position.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Printer"
+        },
+        "axes": {
+          "name": "Axes",
+          "description": "Axes"
+        }
+      }
+    },
+    "extrude": {
+      "name": "Extrude or retract",
+      "description": "Feeds filament through the hot nozzle. Negative retracts.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Printer"
+        },
+        "distance": {
+          "name": "Distance",
+          "description": "Distance"
+        }
+      }
+    },
+    "mark_maintenance_done": {
+      "name": "Mark maintenance done",
+      "description": "Tells Bambuddy that a maintenance task was done.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Printer"
+        },
+        "task_id": {
+          "name": "Task",
+          "description": "The number from the attribute \"tasks\" of the maintenance sensor."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Notes"
+        }
+      }
+    },
+    "queue_add": {
+      "name": "Add to the queue",
+      "description": "Queues a file of Bambuddy's library or an archived print for a printer.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "Printer"
+        },
+        "library_file_id": {
+          "name": "Library file",
+          "description": "Library file"
+        },
+        "archive_id": {
+          "name": "Archive",
+          "description": "Archive"
+        },
+        "plate_id": {
+          "name": "Plate",
+          "description": "Plate"
+        },
+        "ams_mapping": {
+          "name": "Slots",
+          "description": "Which slot feeds which filament of the file, as a list of tray numbers."
+        },
+        "manual_start": {
+          "name": "Wait for a manual start",
+          "description": "Wait for a manual start"
+        },
+        "timelapse": {
+          "name": "Timelapse",
+          "description": "Timelapse"
+        }
+      }
+    },
+    "queue_start": {
+      "name": "Start a queued job",
+      "description": "Starts a job that waits in the queue.",
+      "fields": {
+        "item_id": {
+          "name": "Job",
+          "description": "The number from the attribute \"items\" of the queue sensor."
+        },
+        "device_id": {
+          "name": "Bambuddy",
+          "description": "Only with several Bambuddy servers."
+        }
+      }
+    },
+    "queue_cancel": {
+      "name": "Cancel a queued job",
+      "description": "Removes a waiting job from the queue.",
+      "fields": {
+        "item_id": {
+          "name": "Job",
+          "description": "Job"
+        },
+        "device_id": {
+          "name": "Bambuddy",
+          "description": "Bambuddy"
+        }
+      }
+    },
+    "makerworld_import": {
+      "name": "Import from MakerWorld",
+      "description": "Puts a MakerWorld model into Bambuddy's library. Needs the Bambu account.",
+      "fields": {
+        "url": {
+          "name": "Address",
+          "description": "The model's page on MakerWorld."
+        },
+        "model_id": {
+          "name": "Model number",
+          "description": "Instead of the address."
+        },
+        "profile_id": {
+          "name": "Print profile",
+          "description": "Print profile"
+        },
+        "device_id": {
+          "name": "Bambuddy",
+          "description": "Bambuddy"
+        }
+      }
+    }
+  }
+}

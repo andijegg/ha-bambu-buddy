@@ -1,0 +1,454 @@
+"""Reads one Bambuddy: its printers quickly, the rest now and then."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.debounce import Debouncer
+from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
+
+from .api import (
+    BambuAuthError,
+    BambuClient,
+    BambuError,
+    BambuPermissionError,
+    CloudStatus,
+    FirmwareInfo,
+    KeyInfo,
+    Maintenance,
+    PrinterInfo,
+    PrinterState,
+    PrintEvent,
+    PrintStatus,
+    PrintTracker,
+    QueueItem,
+    ServerUpdate,
+    Snapshot,
+    Statistics,
+)
+from .api.live import PRINTER_MESSAGES, listen
+from .api.state import ACTIVE_STATES
+from .const import (
+    COMMAND_SETTLE,
+    CONF_AUTO_ACKNOWLEDGE,
+    CONF_MAINTENANCE,
+    CONF_QUEUE,
+    CONF_STATISTICS,
+    DEFAULT_AUTO_ACKNOWLEDGE,
+    DOMAIN,
+    EVENT_BAMBU,
+    LIVE_BACKOFF_FIRST,
+    LIVE_BACKOFF_MAX,
+    PERMISSION_CLOUD,
+    POLL_ALONE,
+    POLL_LIVE,
+    POLL_SERVER,
+    POLL_VERDICT,
+)
+from .hms import HmsTexts
+
+_LOGGER = logging.getLogger(__name__)
+
+type BambuConfigEntry = ConfigEntry[BambuCoordinator]
+
+# The end time moves with every reading; below this it is left alone.
+_END_TIME_JITTER = timedelta(seconds=90)
+_QUEUE_WAITING = frozenset({"pending", "waiting", "scheduled"})
+# Bambuddy's token lives 60 minutes.
+CAMERA_TOKEN_LIFE = timedelta(minutes=45)
+
+
+@dataclass(frozen=True, slots=True)
+class PrinterData:
+    """One printer after an update."""
+
+    info: PrinterInfo
+    state: PrinterState
+    snapshot: Snapshot
+    end_time: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class ServerData:
+    """What changes slowly. A part Bambuddy refused or that is turned off is
+    None or empty."""
+
+    maintenance: dict[int, Maintenance] = field(default_factory=dict)
+    firmware: dict[int, FirmwareInfo] = field(default_factory=dict)
+    queue: tuple[QueueItem, ...] | None = None
+    statistics: Statistics | None = None
+    update: ServerUpdate | None = None
+    cloud: CloudStatus | None = None
+
+    def waiting(self, printer_id: int | None = None) -> list[QueueItem]:
+        """Queue items not started yet; for one printer or all."""
+        return [
+            item
+            for item in self.queue or ()
+            if item.status in _QUEUE_WAITING and (printer_id is None or item.printer_id == printer_id)
+        ]
+
+
+class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
+    """The printers of one Bambuddy server."""
+
+    config_entry: BambuConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: BambuConfigEntry,
+        client: BambuClient,
+        printers: list[PrinterInfo],
+        version: str | None,
+        key_info: KeyInfo | None,
+    ) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=DOMAIN,
+            update_interval=POLL_ALONE,
+            # A burst of live messages becomes one read.
+            request_refresh_debouncer=Debouncer(hass, _LOGGER, cooldown=1.0, immediate=False),
+        )
+        self.client = client
+        self.version = version
+        # None: Bambuddy's authentication is off, everything is allowed.
+        self.key_info = key_info
+        self.printers = {printer.id: printer for printer in printers}
+        minutes = entry.options.get(CONF_AUTO_ACKNOWLEDGE, DEFAULT_AUTO_ACKNOWLEDGE)
+        auto = {PrintStatus.CANCELLED: timedelta(minutes=minutes) if minutes else None}
+        self._trackers = {printer.id: PrintTracker(auto) for printer in printers}
+        # Printers whose print log was read for their present rest.
+        self._log_read: set[int] = set()
+        self._verdict_timer: CALLBACK_TYPE | None = None
+        self._event_listeners: list[Callable[[int, PrintEvent], None]] = []
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self.live_connected = False
+        self.hms_texts = HmsTexts()
+        self._camera_token: str | None = None
+        # device key -> (printer id, AMS id or None), filled when the devices are registered.
+        self.devices: dict[str, tuple[int, int | None]] = {}
+        self.server_device_id: str | None = None
+        self._camera_token_until = dt_util.utcnow()
+        self.server = BambuServerCoordinator(hass, entry, self)
+
+    def allowed(self, permission: str) -> bool:
+        return self.key_info is None or permission in self.key_info.permissions
+
+    def device_key(self, printer_id: int) -> str:
+        """Names a printer in unique ids: its serial, else the entry and its id."""
+        serial = self.printers[printer_id].serial
+        return serial or f"{self.config_entry.entry_id}_{printer_id}"
+
+    def ams_key(self, printer_id: int, ams_id: int) -> str:
+        """Names an AMS unit: its serial, else the printer and the unit's id."""
+        data = self.data.get(printer_id) if self.data else None
+        unit = next((u for u in data.state.ams if u.id == ams_id), None) if data else None
+        if unit is not None and unit.serial and unit.serial != "N/A":
+            return unit.serial
+        return f"{self.device_key(printer_id)}_ams_{ams_id}"
+
+    def hms_errors(self, printer_id: int) -> list[dict[str, Any]]:
+        """The printer's messages with their text in Home Assistant's language."""
+        data = self.data[printer_id]
+        language = self.hass.config.language
+        return [
+            {
+                "code": error.code,
+                "severity": error.severity,
+                "text": self.hms_texts.text(error.code, language, data.info.model) or error.description,
+                "description": error.description,
+            }
+            for error in data.state.hms_errors
+        ]
+
+    # --- the camera's token ----------------------------------------------
+
+    async def async_camera_token(self, fresh: bool = False) -> str:
+        """Bambuddy's camera takes a token in the address, good for an hour."""
+        now = dt_util.utcnow()
+        if fresh or self._camera_token is None or now >= self._camera_token_until:
+            self._camera_token = await self.client.camera_token()
+            self._camera_token_until = now + CAMERA_TOKEN_LIFE
+        return self._camera_token
+
+    # --- acknowledged job ends survive a restart -------------------------
+
+    async def async_restore(self) -> None:
+        stored = await self._store.async_load() or {}
+        for printer_id, key in (stored.get("acknowledged") or {}).items():
+            tracker = self._trackers.get(int(printer_id))
+            if tracker is not None:
+                tracker.restore(key)
+
+    async def async_acknowledge(self, printer_id: int) -> bool:
+        """The plate is clear: the end state goes back to idle."""
+        tracker = self._trackers[printer_id]
+        if not tracker.acknowledge():
+            return False
+        await self._store.async_save(
+            {
+                "acknowledged": {
+                    str(pid): tracker.acknowledged_key
+                    for pid, tracker in self._trackers.items()
+                    if tracker.acknowledged_key
+                }
+            }
+        )
+        await self.async_refresh()
+        return True
+
+    # --- events ----------------------------------------------------------
+
+    @callback
+    def async_listen_events(self, listener: Callable[[int, PrintEvent], None]) -> CALLBACK_TYPE:
+        self._event_listeners.append(listener)
+        return lambda: self._event_listeners.remove(listener)
+
+    # --- commands --------------------------------------------------------
+
+    async def async_command(self, call: Awaitable[Any]) -> Any:
+        """Sends a command; Bambuddy's refusal becomes an error a person can
+        read. The status is read again once the printer has acted."""
+        try:
+            result = await call
+        except BambuPermissionError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_allowed") from err
+        except BambuError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+                translation_placeholders={"reason": str(err)},
+            ) from err
+
+        async def _later(_: datetime) -> None:
+            await self.async_request_refresh()
+
+        self.config_entry.async_on_unload(async_call_later(self.hass, COMMAND_SETTLE, _later))
+        return result
+
+    # --- reading ---------------------------------------------------------
+
+    async def _async_update_data(self) -> dict[int, PrinterData]:
+        try:
+            states = await self.client.statuses(list(self.printers))
+        except BambuAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except BambuError as err:
+            raise UpdateFailed(str(err)) from err
+
+        now = dt_util.utcnow()
+        data: dict[int, PrinterData] = {}
+        awaiting = False
+        job_ended = False
+        for printer_id, info in self.printers.items():
+            # A printer Bambuddy no longer reports counts as not connected.
+            state = states.get(printer_id) or PrinterState.from_api({"id": printer_id, "connected": False})
+            tracker = self._trackers[printer_id]
+            snapshot = tracker.update(state, now)
+            events = list(snapshot.events)
+
+            if state.gcode_state in ACTIVE_STATES:
+                self._log_read.discard(printer_id)
+            elif (
+                state.connected
+                and (tracker.awaiting_verdict or printer_id not in self._log_read)
+                and await self._async_read_log(printer_id, tracker)
+            ):
+                snapshot = tracker.update(state, now)
+                events.extend(snapshot.events)
+            awaiting = awaiting or tracker.awaiting_verdict
+
+            previous = (self.data or {}).get(printer_id)
+            data[printer_id] = PrinterData(info, state, snapshot, _end_time(state, snapshot, now, previous))
+            for event in events:
+                job_ended = job_ended or event in (PrintEvent.FINISHED, PrintEvent.CANCELLED, PrintEvent.FAILED)
+                self.hass.bus.async_fire(
+                    EVENT_BAMBU,
+                    {
+                        "printer_id": printer_id,
+                        "serial": info.serial,
+                        "name": info.name,
+                        "type": event.value,
+                        "job": state.job_name,
+                    },
+                )
+                for listener in list(self._event_listeners):
+                    listener(printer_id, event)
+
+        self._async_schedule_verdict(awaiting)
+        if job_ended:
+            # Print hours, queue and totals moved.
+            self.hass.async_create_task(self.server.async_request_refresh(), eager_start=False)
+        return data
+
+    async def _async_read_log(self, printer_id: int, tracker: PrintTracker) -> bool:
+        """The printer's newest log entry into its tracker. False: not read."""
+        try:
+            entry = await self.client.last_print(printer_id)
+        except BambuError as err:
+            # The state still shows; the log is asked again with the next read.
+            _LOGGER.debug("Print log of printer %s not read: %s", printer_id, err)
+            return False
+        tracker.apply_log_entry(entry)
+        self._log_read.add(printer_id)
+        return True
+
+    @callback
+    def _async_schedule_verdict(self, awaiting: bool) -> None:
+        """While a verdict is open, read again soon."""
+        if self._verdict_timer is not None:
+            self._verdict_timer()
+            self._verdict_timer = None
+        if not awaiting:
+            return
+
+        async def _again(_: datetime) -> None:
+            self._verdict_timer = None
+            await self.async_request_refresh()
+
+        self._verdict_timer = async_call_later(self.hass, POLL_VERDICT, _again)
+
+    # --- live ------------------------------------------------------------
+
+    @callback
+    def async_handle_message(self, message: dict[str, Any]) -> None:
+        """A message of the live connection."""
+        kind = message.get("type")
+        if kind not in PRINTER_MESSAGES:
+            return
+        printer_id = message.get("printer_id")
+        tracker = self._trackers.get(printer_id) if isinstance(printer_id, int) else None
+        if kind == "print_complete" and tracker is not None:
+            payload = message.get("data")
+            if isinstance(payload, dict):
+                tracker.apply_print_complete(payload, dt_util.utcnow())
+            # The log has the details (reason, weight): read it once more.
+            self._log_read.discard(printer_id)
+        self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
+
+    @callback
+    def async_set_live(self, connected: bool) -> None:
+        self.live_connected = connected
+        self.update_interval = POLL_LIVE if connected else POLL_ALONE
+
+    async def async_run_live(self) -> None:
+        """Keeps the live connection up until the entry unloads. The timer
+        goes on whatever the socket does."""
+        session = async_get_clientsession(self.hass, verify_ssl=self.client.ssl)
+        backoff = LIVE_BACKOFF_FIRST
+        while True:
+            connected = False
+
+            def _connected() -> None:
+                nonlocal connected
+                connected = True
+                self.async_set_live(True)
+
+            try:
+                await listen(session, self.client, self.async_handle_message, _connected)
+            except BambuAuthError:
+                # The key may lack websocket:connect, or was changed. The
+                # status read notices a dead key by itself.
+                _LOGGER.debug("Live connection refused")
+                backoff = LIVE_BACKOFF_MAX
+            except BambuError as err:
+                _LOGGER.debug("Live connection ended: %s", err)
+            finally:
+                self.async_set_live(False)
+            if connected:
+                backoff = LIVE_BACKOFF_FIRST
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, LIVE_BACKOFF_MAX)
+
+    async def async_shutdown(self) -> None:
+        if self._verdict_timer is not None:
+            self._verdict_timer()
+            self._verdict_timer = None
+        await self.server.async_shutdown()
+        await super().async_shutdown()
+
+
+class BambuServerCoordinator(DataUpdateCoordinator[ServerData]):
+    """Maintenance, firmware, queue, totals, updates, the Bambu account."""
+
+    config_entry: BambuConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: BambuConfigEntry, printers: BambuCoordinator) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} server",
+            update_interval=POLL_SERVER,
+            request_refresh_debouncer=Debouncer(hass, _LOGGER, cooldown=5.0, immediate=False),
+        )
+        self._printers = printers
+
+    async def _async_part(self, name: str, call: Callable[[], Awaitable[Any]], empty: Any) -> Any:
+        """One part; a refusal or failure leaves it empty and the rest alone."""
+        try:
+            return await call()
+        except BambuAuthError:
+            raise
+        except BambuError as err:
+            _LOGGER.debug("%s not read: %s", name, err)
+            return empty
+
+    async def _async_update_data(self) -> ServerData:
+        client = self._printers.client
+        options = self.config_entry.options
+        try:
+            return ServerData(
+                maintenance=(
+                    await self._async_part("maintenance", client.maintenance, {})
+                    if options.get(CONF_MAINTENANCE, True)
+                    else {}
+                ),
+                firmware=await self._async_part("firmware", client.firmware, {}),
+                queue=(
+                    _tuple(await self._async_part("queue", client.queue, None))
+                    if options.get(CONF_QUEUE, True)
+                    else None
+                ),
+                statistics=(
+                    await self._async_part("statistics", client.statistics, None)
+                    if options.get(CONF_STATISTICS, True)
+                    else None
+                ),
+                update=await self._async_part("update", client.server_update, None),
+                cloud=(
+                    await self._async_part("cloud", client.cloud_status, None)
+                    if self._printers.allowed(PERMISSION_CLOUD)
+                    else None
+                ),
+            )
+        except BambuAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+
+
+def _tuple(items: list[QueueItem] | None) -> tuple[QueueItem, ...] | None:
+    return tuple(items) if items is not None else None
+
+
+def _end_time(state: PrinterState, snapshot: Snapshot, now: datetime, previous: PrinterData | None) -> datetime | None:
+    if not snapshot.active or not state.remaining_minutes:
+        return None
+    end = (now + timedelta(minutes=state.remaining_minutes)).replace(second=0, microsecond=0)
+    if previous is not None and previous.end_time is not None and abs(end - previous.end_time) < _END_TIME_JITTER:
+        return previous.end_time
+    return end

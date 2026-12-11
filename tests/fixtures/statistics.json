@@ -1,0 +1,33 @@
+{
+ "average_time_accuracy": 95.6,
+ "cancelled_prints": 3,
+ "energy_data_warming_up": false,
+ "failed_prints": 5,
+ "printer_names": {
+  "1": "Alpha H2C",
+  "2": "Beta P1S"
+ },
+ "prints_by_filament_type": {
+  "ABS-GF": 4,
+  "PETG": 10,
+  "PETG-CF": 4,
+  "PLA": 8,
+  "TPU": 1
+ },
+ "prints_by_printer": {
+  "1": 59,
+  "2": 6
+ },
+ "successful_prints": 57,
+ "time_accuracy_by_printer": {
+  "1": 93.8,
+  "2": 99.8
+ },
+ "total_cost": 17.52,
+ "total_energy_cost": 0.0,
+ "total_energy_kwh": 0.0,
+ "total_filament_grams": 973.3,
+ "total_print_time_hours": 58.4,
+ "total_prints": 65,
+ "total_wear_cost": 0.0
+}

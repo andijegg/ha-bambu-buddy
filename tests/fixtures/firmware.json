@@ -1,0 +1,62 @@
+{
+ "updates": [
+  {
+   "available_versions": [
+    {
+     "download_url": "https://public-cdn.bblmw.com/upgrade/device/offline/O1C/01.03.00.00/1ca3bce78c/offline-ota-h2c_v01.03.00.00-20261104082332.zip",
+     "file_available": true,
+     "release_notes": "# OTA 01.03.00.00\n\n## New Features\n1. Improved software secu",
+     "release_time": "2026-11-18T06:52:34Z",
+     "version": "01.03.00.00"
+    }
+   ],
+   "current_version": "01.03.00.00",
+   "download_url": "https://public-cdn.bblmw.com/upgrade/device/offline/O1C/01.03.00.00/1ca3bce78c/offline-ota-h2c_v01.03.00.00-20261104082332.zip",
+   "latest_version": "01.03.00.00",
+   "model": "H2C",
+   "printer_id": 1,
+   "printer_name": "Alpha H2C",
+   "release_notes": "# OTA 01.03.00.00\n\n## New Features\n1. Improved software security.\n\n## Bug Fixes\n1. Fixed an issue where a failed print s",
+   "update_available": false
+  },
+  {
+   "available_versions": [
+    {
+     "download_url": "https://public-cdn.bblmw.com/upgrade/device/offline/C11/01.10.00.00/1e3106476a/offline-ota-p003_v01.10.00.00-20260330090748.zip",
+     "file_available": true,
+     "release_notes": "# Version 01.10.00.00\n## New Features:\n1. External Spool Mul",
+     "release_time": "2026-04-13T03:07:41Z",
+     "version": "01.10.00.00"
+    }
+   ],
+   "current_version": "01.10.00.00",
+   "download_url": "https://public-cdn.bblmw.com/upgrade/device/offline/C11/01.10.00.00/1e3106476a/offline-ota-p003_v01.10.00.00-20260330090748.zip",
+   "latest_version": "01.10.00.00",
+   "model": "P1S",
+   "printer_id": 2,
+   "printer_name": "Beta P1S",
+   "release_notes": "# Version 01.10.00.00\n## New Features:\n1. External Spool Multi-Color Printing: Added support for multi-color printing us",
+   "update_available": false
+  },
+  {
+   "available_versions": [
+    {
+     "download_url": null,
+     "file_available": false,
+     "release_notes": "",
+     "release_time": "20261109",
+     "version": "01.09.00.00"
+    }
+   ],
+   "current_version": "01.08.01.00",
+   "download_url": null,
+   "latest_version": "01.09.00.00",
+   "model": "A1 Mini",
+   "printer_id": 3,
+   "printer_name": "Gamma A1 mini",
+   "release_notes": "",
+   "update_available": true
+  }
+ ],
+ "updates_available": 1
+}

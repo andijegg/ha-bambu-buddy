@@ -1,0 +1,20 @@
+{
+  "domain": "bambu_buddy",
+  "name": "Bambu Buddy",
+  "after_dependencies": [
+    "frontend"
+  ],
+  "codeowners": [
+    "@andijegg"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/andijegg/ha-bambu-buddy",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/andijegg/ha-bambu-buddy/issues",
+  "requirements": [],
+  "version": "0.11.0"
+}

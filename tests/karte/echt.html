@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bambu-Karte, echte Daten</title>
+<style>
+  body{margin:0;font-family:Roboto,-apple-system,system-ui,sans-serif;padding:16px;background:#111111;color:#e1e1e1;
+    --card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--rgb-primary-text-color:225,225,225;
+    --secondary-text-color:#9b9b9b;--divider-color:rgba(225,225,225,.12);--primary-color:#03a9f4;
+    --ha-card-box-shadow:0px 2px 4px 0px rgba(0,0,0,.16);--ha-card-border-width:0;--ha-card-border-radius:12px}
+  h1{font-size:14px;font-weight:600;color:#9b9b9b;margin:0 0 10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
+</style>
+</head>
+<body>
+<!-- A snapshot of a real Home Assistant, made by hand into echt.json (not in the repository). Shows nothing live
+     and sends nothing: taps are only listed. -->
+<h1>Echte Daten aus Home Assistant, Standbild. Tippen sendet nichts.</h1>
+<div class="grid" id="a"></div>
+<pre id="calls" style="font-size:12px;color:#9b9b9b"></pre>
+<script src="../../custom_components/bambu_buddy/frontend/bambu-buddy-card.js"></script>
+<script>
+fetch('echt.json').then((r) => r.json()).then((data) => {
+  for (const s of Object.values(data.states)) {
+    if (s.attributes.entity_picture && s.attributes.entity_picture.startsWith('/')) {
+      s.attributes.entity_picture = data.base + s.attributes.entity_picture;
+    }
+  }
+  const calls = [];
+  const hass = {
+    language: 'de', locale: { language: 'de' }, themes: { darkMode: true },
+    devices: data.devices, entities: data.entities, states: data.states,
+    formatEntityState: (s) => data.labels[s.entity_id] || s.state,
+    callService: (d, s, x) => { calls.push(`${d}.${s} ${x.entity_id}`); document.getElementById('calls').textContent = calls.join('\n'); },
+  };
+  const printers = Object.values(data.devices).filter((d) => ['H2C', 'P1S', 'A1 Mini'].includes(d.model))
+    .sort((x, y) => x.name.localeCompare(y.name));
+  for (const printer of printers) {
+    const card = document.createElement('bambu-buddy-card');
+    card.setConfig({ printer: printer.id });
+    card.hass = hass;
+    document.getElementById('a').appendChild(card);
+  }
+  window.echt = { hass, printers };
+});
+</script>
+</body>
+</html>

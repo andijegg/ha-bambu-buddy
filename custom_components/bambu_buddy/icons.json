@@ -1,0 +1,57 @@
+{
+  "entity": {
+    "sensor": {
+      "print_status": { "default": "mdi:printer-3d" },
+      "last_result": { "default": "mdi:flag-checkered" },
+      "stage": { "default": "mdi:progress-wrench" },
+      "progress": { "default": "mdi:progress-clock" },
+      "current_layer": { "default": "mdi:layers" },
+      "total_layers": { "default": "mdi:layers-triple" },
+      "job_name": { "default": "mdi:file-cad" },
+      "active_filament": { "default": "mdi:printer-3d-nozzle" },
+      "external_spool": { "default": "mdi:movie-roll" },
+      "left_external_spool": { "default": "mdi:movie-roll" },
+      "right_external_spool": { "default": "mdi:movie-roll" },
+      "tray_1": { "default": "mdi:movie-roll" },
+      "tray_2": { "default": "mdi:movie-roll" },
+      "tray_3": { "default": "mdi:movie-roll" },
+      "tray_4": { "default": "mdi:movie-roll" },
+      "nozzle_rack": { "default": "mdi:printer-3d-nozzle-outline" },
+      "maintenance": { "default": "mdi:wrench-clock" },
+      "queue": { "default": "mdi:tray-full" },
+      "printer_queue": { "default": "mdi:tray-full" },
+      "total_prints": { "default": "mdi:counter" }
+    },
+    "button": {
+      "pause": { "default": "mdi:pause" },
+      "resume": { "default": "mdi:play" },
+      "stop": { "default": "mdi:stop" },
+      "plate_cleared": { "default": "mdi:check-circle-outline" },
+      "clear_hms": { "default": "mdi:message-off-outline" },
+      "refresh": { "default": "mdi:refresh" },
+      "stop_drying": { "default": "mdi:water-off" }
+    },
+    "select": {
+      "print_speed": { "default": "mdi:speedometer" },
+      "airduct_mode": { "default": "mdi:air-filter" },
+      "active_nozzle": { "default": "mdi:printer-3d-nozzle" }
+    }
+  },
+  "services": {
+    "load_filament": { "service": "mdi:tray-arrow-down" },
+    "unload_filament": { "service": "mdi:tray-arrow-up" },
+    "refresh_rfid": { "service": "mdi:nfc-search-variant" },
+    "start_drying": { "service": "mdi:water-off" },
+    "stop_drying": { "service": "mdi:water" },
+    "get_print_objects": { "service": "mdi:format-list-bulleted" },
+    "skip_objects": { "service": "mdi:debug-step-over" },
+    "move_axis": { "service": "mdi:axis-arrow" },
+    "home_axes": { "service": "mdi:home-import-outline" },
+    "extrude": { "service": "mdi:printer-3d-nozzle" },
+    "mark_maintenance_done": { "service": "mdi:wrench-check" },
+    "queue_add": { "service": "mdi:tray-plus" },
+    "queue_start": { "service": "mdi:play" },
+    "queue_cancel": { "service": "mdi:tray-remove" },
+    "makerworld_import": { "service": "mdi:cloud-download-outline" }
+  }
+}

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bambu-Karte, Beispieldaten</title>
+<style>
+  /* Home Assistant's own colours, dark and light, as the theme "Mushroom Shadow" leaves them. */
+  body{margin:0;font-family:Roboto,-apple-system,system-ui,sans-serif;padding:16px;background:#111111;color:#e1e1e1;
+    --card-background-color:#1c1c1c;--primary-text-color:#e1e1e1;--rgb-primary-text-color:225,225,225;
+    --secondary-text-color:#9b9b9b;--divider-color:rgba(225,225,225,.12);--primary-color:#03a9f4;
+    --ha-card-box-shadow:0px 2px 4px 0px rgba(0,0,0,.16);--ha-card-border-width:0;--ha-card-border-radius:12px}
+  h1{font-size:14px;font-weight:600;color:#9b9b9b;margin:18px 0 8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
+  .light{background:#fafafa;color:#212121;padding:16px;border-radius:16px;--card-background-color:#fff;
+    --primary-text-color:#212121;--rgb-primary-text-color:33,33,33;--secondary-text-color:#727272;
+    --divider-color:rgba(0,0,0,.12)}
+  .light h1{color:#727272}
+  pre{font-size:12px;color:#9b9b9b;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<script src="../../custom_components/bambu_buddy/frontend/bambu-buddy-card.js"></script>
+<script>
+const COVER = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><g fill="none" stroke="#fff" stroke-width="3" opacity=".9">' +
+  '<path d="M110 130 160 60l50 70z"/><path d="M110 130h100"/><circle cx="160" cy="105" r="14"/></g></svg>');
+
+function build(statusAlpha) {
+  const devices = {}, entities = {}, states = {};
+  const dev = (id, name, model, via) => { devices[id] = { id, name, model, via_device_id: via || null }; };
+  const ent = (device, domain, key, slug, state, attributes) => {
+    const id = `${domain}.${slug}`;
+    entities[id] = { entity_id: id, device_id: device, platform: 'bambu_buddy', translation_key: key };
+    states[id] = { entity_id: id, state: String(state), attributes: attributes || {} };
+  };
+  const tray = (device, n, slug, name, a) => ent(device, 'sensor', `tray_${n}`, `${slug}_slot_${n}`, name,
+    { empty: name === 'empty', ...a });
+  dev('srv', 'Bambuddy', 'Bambuddy');
+
+  // Alpha, H2C, two nozzles
+  dev('alpha', 'Alpha H2C', 'H2C', 'srv');
+  const printing = statusAlpha === 'printing';
+  ent('alpha', 'sensor', 'print_status', 'alpha_print_status', statusAlpha);
+  ent('alpha', 'binary_sensor', 'printing', 'alpha_printing', printing ? 'on' : 'off');
+  ent('alpha', 'sensor', 'job_name', 'alpha_job', 'TL Tag-Spuler – Bodenwanne 12 mm');
+  ent('alpha', 'sensor', 'progress', 'alpha_progress', printing ? 64 : 31);
+  ent('alpha', 'sensor', 'current_layer', 'alpha_layer', printing ? 118 : 57);
+  ent('alpha', 'sensor', 'total_layers', 'alpha_layers', 184);
+  ent('alpha', 'sensor', 'remaining_time', 'alpha_rest', printing ? 134 : 'unknown');
+  ent('alpha', 'sensor', 'end_time', 'alpha_end', printing ? new Date(Date.now() + 134 * 60000).toISOString() : 'unknown');
+  ent('alpha', 'sensor', 'stage', 'alpha_stage', printing ? 'Printing' : 'unknown');
+  ent('alpha', 'sensor', 'left_nozzle_temperature', 'alpha_nl', printing ? 248 : 31);
+  ent('alpha', 'sensor', 'right_nozzle_temperature', 'alpha_nr', printing ? 142 : 30);
+  ent('alpha', 'number', 'left_nozzle_target_temperature', 'alpha_nlt', printing ? 250 : 0);
+  ent('alpha', 'number', 'right_nozzle_target_temperature', 'alpha_nrt', 0);
+  ent('alpha', 'sensor', 'bed_temperature', 'alpha_bed', printing ? 70 : 27);
+  ent('alpha', 'number', 'bed_target_temperature', 'alpha_bedt', printing ? 70 : 0);
+  ent('alpha', 'sensor', 'chamber_temperature', 'alpha_ch', 38);
+  ent('alpha', 'number', 'chamber_target_temperature', 'alpha_cht', 0);
+  ent('alpha', 'binary_sensor', 'plate_clear_needed', 'alpha_plate', printing ? 'off' : 'on');
+  ent('alpha', 'binary_sensor', 'hms_errors', 'alpha_hms', 'off', { errors: [] });
+  ent('alpha', 'light', 'chamber_light', 'alpha_light', printing ? 'on' : 'off');
+  ent('alpha', 'image', 'cover', 'alpha_cover', '2026-12-01T19:00:00+00:00', { entity_picture: COVER });
+  ent('alpha', 'button', 'pause', 'alpha_pause', 'unknown');
+  ent('alpha', 'button', 'resume', 'alpha_resume', 'unknown');
+  ent('alpha', 'button', 'stop', 'alpha_stop', 'unknown');
+  ent('alpha', 'button', 'plate_cleared', 'alpha_cleared', 'unknown');
+  ent('alpha', 'sensor', 'active_filament', 'alpha_active', printing ? 'PLA Basic' : 'none', printing ? { tray_id: 5 } : {});
+  ent('alpha', 'sensor', 'left_external_spool', 'alpha_extl', 'empty', { empty: true, tray_id: 254 });
+  ent('alpha', 'sensor', 'right_external_spool', 'alpha_extr', 'TPU', { material: 'TPU', color: '#000000', tray_id: 255 });
+
+  dev('amsa', 'Alpha H2C AMS A', 'AMS 2 Pro', 'alpha');
+  ent('amsa', 'sensor', 'ams_humidity', 'amsa_h', 4); ent('amsa', 'sensor', 'ams_temperature', 'amsa_t', 65);
+  ent('amsa', 'binary_sensor', 'ams_drying', 'amsa_dry', 'on'); ent('amsa', 'sensor', 'drying_remaining_time', 'amsa_dr', 542);
+  tray('amsa', 1, 'amsa', 'PETG', { material: 'PETG', color: '#0ACC38', tray_id: 0 });
+  tray('amsa', 2, 'amsa', 'ABS', { material: 'ABS', color: '#FFFFFF', remaining: 100, tray_id: 1 });
+  tray('amsa', 3, 'amsa', 'PLA-CF', { material: 'PLA-CF', color: '#000000', remaining: 75, tray_id: 2 });
+  tray('amsa', 4, 'amsa', 'ABS-GF', { material: 'ABS-GF', color: '#000000', tray_id: 3 });
+  dev('amsb', 'Alpha H2C AMS B', 'AMS 2 Pro', 'alpha');
+  ent('amsb', 'sensor', 'ams_humidity', 'amsb_h', 6); ent('amsb', 'sensor', 'ams_temperature', 'amsb_t', 45);
+  ent('amsb', 'binary_sensor', 'ams_drying', 'amsb_dry', 'off');
+  tray('amsb', 1, 'amsb', 'PLA Basic', { material: 'PLA', color: '#FFFFFF', remaining: 100, tray_id: 4 });
+  tray('amsb', 2, 'amsb', 'PLA Basic', { material: 'PLA', color: '#EC008C', remaining: 62, tray_id: 5 });
+  tray('amsb', 3, 'amsb', 'PLA Basic', { material: 'PLA', color: '#0086D6', remaining: 100, tray_id: 6 });
+  tray('amsb', 4, 'amsb', 'PLA Basic', { material: 'PLA', color: '#F4EE2A', remaining: 18, tray_id: 7 });
+  [['hta', 'A', 'PETG', '#000000', 128, 5, 66], ['htb', 'B', 'ABS', '#000000', 129, 4, 81], ['htc', 'C', 'empty', null, 130, 12, 30]]
+    .forEach(([id, letter, name, color, trayId, h, temp]) => {
+      dev(id, `Alpha H2C AMS HT ${letter}`, 'AMS HT', 'alpha');
+      ent(id, 'sensor', 'ams_humidity', `${id}_h`, h); ent(id, 'sensor', 'ams_temperature', `${id}_t`, temp);
+      ent(id, 'binary_sensor', 'ams_drying', `${id}_dry`, 'off');
+      tray(id, 1, id, name, name === 'empty' ? { tray_id: trayId } : { material: name, color, tray_id: trayId });
+    });
+
+  // Beta, P1S, failed with a message
+  dev('beta', 'Beta P1S', 'P1S', 'srv');
+  ent('beta', 'sensor', 'print_status', 'beta_print_status', 'failed');
+  ent('beta', 'binary_sensor', 'printing', 'beta_printing', 'off');
+  ent('beta', 'sensor', 'job_name', 'beta_job', 'Halter für Kabeltrommel');
+  ent('beta', 'sensor', 'current_layer', 'beta_layer', 41); ent('beta', 'sensor', 'total_layers', 'beta_layers', 96);
+  ent('beta', 'sensor', 'nozzle_temperature', 'beta_n', 44); ent('beta', 'sensor', 'bed_temperature', 'beta_bed', 33);
+  ent('beta', 'binary_sensor', 'plate_clear_needed', 'beta_plate', 'on');
+  ent('beta', 'binary_sensor', 'hms_errors', 'beta_hms', 'on', { errors: [{ code: '0700_8010', description: 'Der AMS-Hilfsmotor ist überlastet. Das Filament ist vielleicht verheddert.' }] });
+  ent('beta', 'light', 'chamber_light', 'beta_light', 'off');
+  ent('beta', 'button', 'pause', 'beta_pause', 'unknown'); ent('beta', 'button', 'stop', 'beta_stop', 'unknown');
+  ent('beta', 'button', 'plate_cleared', 'beta_cleared', 'unknown');
+  ent('beta', 'sensor', 'external_spool', 'beta_ext', 'empty', { empty: true, tray_id: 254 });
+  dev('pams', 'Beta P1S AMS A', 'AMS', 'beta');
+  ent('pams', 'sensor', 'ams_humidity', 'pams_h', 30); ent('pams', 'sensor', 'ams_temperature', 'pams_t', 28);
+  tray('pams', 1, 'pams', 'PLA Tough+', { material: 'PLA', color: '#F4D53F', tray_id: 0 });
+  tray('pams', 2, 'pams', 'PETG', { material: 'PETG', color: '#000000', tray_id: 1 });
+  tray('pams', 3, 'pams', 'empty', { tray_id: 2 }); tray('pams', 4, 'pams', 'empty', { tray_id: 3 });
+
+  const labels = { printing: 'Druckt', cancelled: 'Abgebrochen', failed: 'Fehlgeschlagen', idle: 'Bereit', finished: 'Fertig' };
+  const calls = [];
+  return {
+    language: 'de', locale: { language: 'de' }, themes: { darkMode: true }, devices, entities, states, calls,
+    formatEntityState: (s) => labels[s.state] || s.state,
+    callService: (domain, service, data) => { calls.push([domain, service, data]); document.getElementById('calls').textContent = JSON.stringify(calls, null, 1); },
+  };
+}
+
+function card(parent, hass, config) {
+  const element = document.createElement('bambu-buddy-card');
+  element.setConfig(config);
+  element.hass = hass;
+  parent.appendChild(element);
+  return element;
+}
+window.addEventListener('DOMContentLoaded', () => {
+  const printing = build('printing'), cancelled = build('cancelled');
+  const lightHass = { ...build('printing'), themes: { darkMode: false } };
+  const a = document.getElementById('a');
+  card(a, printing, { printer: 'alpha' });
+  card(a, printing, { printer: 'alpha', theme: 'app' });
+  card(a, cancelled, { printer: 'beta' });
+  const b = document.getElementById('b');
+  card(b, cancelled, { printer: 'alpha', ams: ['amsb', 'hta'] });
+  card(b, printing, { printer: 'alpha', show_printer: false, ams: ['amsb'], external_spools: false });
+  card(b, printing, { printer: 'alpha', show_printer: false, ams: ['hta', 'htb', 'htc'] });
+  const c = document.getElementById('c');
+  card(c, lightHass, { printer: 'alpha', ams: ['amsa'] });
+  card(c, lightHass, { printer: 'beta' });
+  const editor = document.createElement('bambu-buddy-card-editor');
+  editor.setConfig({ printer: 'alpha', ams: ['amsa', 'amsb'] });
+  editor.hass = lightHass;
+  editor.addEventListener('config-changed', (e) => { document.getElementById('config').textContent = JSON.stringify(e.detail.config); });
+  c.appendChild(editor);
+  window.demo = { printing, cancelled, editor };
+});
+</script>
+<h1>Dunkles Dashboard: Farben des Dashboards · zum Vergleich „wie die App“ · Beta mit Fehlermeldung</h1>
+<div class="grid" id="a"></div>
+<h1>Abgebrochen, zwei von fünf AMS · nur ein AMS · nur die drei AMS HT mit externen Spulen</h1>
+<div class="grid" id="b"></div>
+<h1>Helles Dashboard und der Editor</h1>
+<div class="grid light" id="c"></div>
+<pre id="config"></pre>
+<pre id="calls"></pre>
+</body>
+</html>

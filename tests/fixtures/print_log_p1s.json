@@ -1,0 +1,42 @@
+{
+ "deleted_archive_ids": [],
+ "items": [
+  {
+   "archive_id": 2,
+   "completed_at": "2026-11-21T22:24:24.844629",
+   "confirm_requested": false,
+   "cost": 0.02,
+   "created_at": "2026-11-21T22:24:24.861480",
+   "created_by_id": 1,
+   "created_by_username": null,
+   "duration_seconds": 521,
+   "duration_unmeasured": null,
+   "energy_cost": null,
+   "energy_kwh": null,
+   "estimate_grams": null,
+   "estimate_seconds": null,
+   "failure_reason": null,
+   "filament_color": "#F4D53F",
+   "filament_type": "PLA",
+   "filament_used_grams": 0.9,
+   "id": 5,
+   "notes": null,
+   "photos": [
+    "finish_20261121_232425_77257c21.jpg"
+   ],
+   "plate_id": 1,
+   "print_name": "Logitech/ Logi StreamCam Lens Cap, for privacy",
+   "printer_id": 2,
+   "printer_name": "Beta P1S",
+   "quantity": 1,
+   "started_at": "2026-11-21T22:15:43.540805",
+   "status": "completed",
+   "thumbnail_path": "archive/2/20261121_231527_Logitech+streamcam+lens+cover/thumbnail.png",
+   "timelapse_path": null,
+   "user_verdict": null,
+   "user_verdict_source": null,
+   "wear_cost": null
+  }
+ ],
+ "total": 1
+}

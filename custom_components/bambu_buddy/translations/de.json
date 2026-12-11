@@ -1,0 +1,938 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bambuddy verbinden",
+        "description": "Schritt 1 von 5. Trag die Adresse ein, unter der du Bambuddy im Browser öffnest.",
+        "data": {
+          "url": "Adresse",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "url": "Zum Beispiel 192.168.1.50:8050 oder https://bambuddy.example.com",
+          "verify_ssl": "Zählt nur bei einer https-Adresse. Bei einem selbst ausgestellten Zertifikat ausschalten."
+        }
+      },
+      "access": {
+        "title": "Zugang",
+        "description": "Schritt 2 von 5. Bambuddy {version} hat geantwortet. Home Assistant braucht einen API-Schlüssel. Melde dich an, dann legt Home Assistant den Schlüssel selbst an, oder trag einen ein, den du in Bambuddy angelegt hast.",
+        "menu_options": {
+          "login": "Mit meinem Bambuddy-Benutzer anmelden",
+          "api_key": "API-Schlüssel eingeben"
+        }
+      },
+      "login": {
+        "title": "Bei Bambuddy anmelden",
+        "description": "Home Assistant meldet sich einmal an, legt den API-Schlüssel „Home Assistant“ an und vergisst Name und Passwort.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "two_factor": {
+        "title": "Zweiter Faktor",
+        "description": "Trag den Code aus deiner Authenticator-App ein oder den, den Bambuddy per Mail geschickt hat.",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "api_key": {
+        "title": "API-Schlüssel",
+        "description": "Leg den Schlüssel in Bambuddy ({url}) unter Einstellungen, API-Schlüssel an. Er braucht „Read Status“. Mit „Control Printer“ lassen sich die Drucker aus Home Assistant steuern, mit „Access Cloud“ geht MakerWorld.",
+        "data": {
+          "api_key": "API-Schlüssel"
+        }
+      },
+      "printers": {
+        "title": "Drucker",
+        "description": "Schritt 3 von 5. Diese Drucker sind in Bambuddy eingerichtet. Nimm den Haken bei denen weg, die Home Assistant nicht zeigen soll.\n\nDer Schlüssel darf: Drucker steuern {control}, Kamera zeigen {camera}, Bambu-Konto nutzen {cloud}.",
+        "data": {
+          "printers": "Drucker"
+        }
+      },
+      "cloud": {
+        "title": "Bambu-Konto für MakerWorld",
+        "description": "Schritt 4 von 5. Bambuddy hat für diesen Benutzer noch kein Bambu-Konto. MakerWorld braucht eins. Melde dich hier an oder überspring den Schritt. Das Passwort geht an Bambuddy und wird in Home Assistant nicht gespeichert.",
+        "data": {
+          "email": "E-Mail des Bambu-Kontos",
+          "password": "Passwort",
+          "region": "Region",
+          "skip": "Überspringen, später in Bambuddy verbinden"
+        }
+      },
+      "cloud_code": {
+        "title": "Bestätigungscode",
+        "description": "Bambu Lab hat einen Code an {email} geschickt oder verlangt den aus deiner Authenticator-App.",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "scope": {
+        "title": "Umfang",
+        "description": "Schritt 5 von 5. Gewählte Drucker: {printers}. Steuern {control}, Kamera {camera}, Bambu-Konto verbunden {account}.\n\nDanach steht die Karte „Bambu Buddy“ in jedem Dashboard unter Karte hinzufügen bereit.",
+        "data": {
+          "camera": "Kamera",
+          "queue": "Warteschlange",
+          "maintenance": "Wartung",
+          "statistics": "Statistik",
+          "auto_acknowledge_minutes": "Abgebrochener Druck zurück auf Bereit nach"
+        },
+        "data_description": {
+          "auto_acknowledge_minutes": "0: nie von selbst. Fertige und fehlgeschlagene Drucke warten immer auf „Platte frei“."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neuer API-Schlüssel",
+        "description": "Bambuddy unter {url} nimmt den gespeicherten Schlüssel nicht mehr an. Leg in Bambuddy einen neuen an und trag ihn hier ein.",
+        "data": {
+          "api_key": "API-Schlüssel"
+        }
+      },
+      "reconfigure": {
+        "title": "Neue Adresse",
+        "description": "Unter welcher Adresse Bambuddy jetzt erreichbar ist. Der Schlüssel bleibt.",
+        "data": {
+          "url": "Adresse",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Bambuddy antwortet unter dieser Adresse nicht.",
+      "invalid_url": "Das ist keine gültige Adresse.",
+      "invalid_auth": "Bambuddy kennt diesen Schlüssel nicht, oder er ist abgeschaltet oder abgelaufen.",
+      "missing_permission": "Der Schlüssel darf keine Drucker lesen. Leg einen Schlüssel mit „Read Status“ an.",
+      "invalid_login": "Benutzername oder Passwort stimmt nicht.",
+      "invalid_code": "Der Code ist falsch oder abgelaufen.",
+      "cloud_failed": "Bambu Lab hat die Anmeldung abgelehnt. Prüf E-Mail, Passwort und Region.",
+      "other_bambuddy": "Das Bambuddy unter dieser Adresse kennt den gespeicherten Schlüssel nicht. Es ist ein anderer Server."
+    },
+    "abort": {
+      "already_configured": "Dieses Bambuddy ist schon eingerichtet.",
+      "reauth_successful": "Der neue Schlüssel funktioniert.",
+      "reconfigure_successful": "Die neue Adresse funktioniert.",
+      "cannot_connect": "Bambuddy antwortet nicht mehr.",
+      "taken_over": "Der Eintrag der früheren Integration „Bambu“ wurde mit allen Geräten und Entitäten übernommen.",
+      "take_over_failed": "Der Eintrag der früheren Integration „Bambu“ ließ sich nicht übernehmen. Der Grund steht im Protokoll.",
+      "key_create_denied": "Dieser Benutzer darf keine API-Schlüssel anlegen. Lass dir von einem Administrator das Recht „api_keys:create“ geben, oder leg in Bambuddy unter Einstellungen, API-Schlüssel einen Schlüssel an und fang mit „API-Schlüssel eingeben“ neu an."
+    }
+  },
+  "options": {
+    "step": {
+      "scope": {
+        "data": {
+          "camera": "Kamera",
+          "queue": "Warteschlange",
+          "maintenance": "Wartung",
+          "statistics": "Statistik",
+          "auto_acknowledge_minutes": "Abgebrochener Druck zurück auf Bereit nach"
+        },
+        "data_description": {
+          "auto_acknowledge_minutes": "0: nie von selbst. Fertige und fehlgeschlagene Drucke warten immer auf „Platte frei“."
+        },
+        "title": "Umfang"
+      },
+      "init": {
+        "title": "Bambu Buddy",
+        "menu_options": {
+          "printers": "Drucker wählen",
+          "scope": "Umfang"
+        }
+      },
+      "printers": {
+        "title": "Drucker",
+        "description": "Drucker mit Haken erscheinen in Home Assistant. Ein Drucker ohne Haken verschwindet mit seinen AMS und Entitäten. In Bambuddy ändert sich nichts.",
+        "data": {
+          "printers": "Drucker"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Bambuddy antwortet nicht."
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "global": "Weltweit",
+        "china": "China"
+      }
+    },
+    "axis": {
+      "options": {
+        "x": "X (links und rechts)",
+        "y": "Y (vor und zurück)",
+        "z": "Z (Bett)"
+      }
+    },
+    "axes": {
+      "options": {
+        "all": "Alle Achsen",
+        "xy": "X und Y",
+        "z": "Z"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "print_status": {
+        "name": "Druckstatus",
+        "state": {
+          "offline": "Offline",
+          "idle": "Bereit",
+          "preparing": "Bereitet vor",
+          "printing": "Druckt",
+          "paused": "Pausiert",
+          "finished": "Fertig",
+          "cancelled": "Abgebrochen",
+          "failed": "Fehlgeschlagen",
+          "unknown": "Unbekannt"
+        }
+      },
+      "last_result": {
+        "name": "Letztes Ergebnis",
+        "state": {
+          "completed": "Fertig",
+          "cancelled": "Abgebrochen",
+          "failed": "Fehlgeschlagen"
+        }
+      },
+      "progress": {
+        "name": "Fortschritt"
+      },
+      "remaining_time": {
+        "name": "Restzeit"
+      },
+      "end_time": {
+        "name": "Endzeit"
+      },
+      "current_layer": {
+        "name": "Aktuelle Schicht"
+      },
+      "total_layers": {
+        "name": "Schichten gesamt"
+      },
+      "job_name": {
+        "name": "Auftrag"
+      },
+      "printable_objects": {
+        "name": "Druckbare Objekte"
+      },
+      "nozzle_temperature": {
+        "name": "Düsentemperatur"
+      },
+      "left_nozzle_temperature": {
+        "name": "Linke Düse Temperatur"
+      },
+      "right_nozzle_temperature": {
+        "name": "Rechte Düse Temperatur"
+      },
+      "bed_temperature": {
+        "name": "Betttemperatur"
+      },
+      "chamber_temperature": {
+        "name": "Kammertemperatur"
+      },
+      "nozzle_type": {
+        "name": "Düsentyp"
+      },
+      "nozzle_diameter": {
+        "name": "Düsendurchmesser"
+      },
+      "left_nozzle_type": {
+        "name": "Linke Düse Typ"
+      },
+      "left_nozzle_diameter": {
+        "name": "Linke Düse Durchmesser"
+      },
+      "right_nozzle_type": {
+        "name": "Rechte Düse Typ"
+      },
+      "right_nozzle_diameter": {
+        "name": "Rechte Düse Durchmesser"
+      },
+      "hotend_fan": {
+        "name": "Hotend-Lüfter"
+      },
+      "wifi_signal": {
+        "name": "WLAN-Signal"
+      },
+      "hms_count": {
+        "name": "Anzahl HMS-Meldungen"
+      },
+      "nozzle_rack": {
+        "name": "Düsenmagazin {place}",
+        "state": {
+          "empty": "Leer"
+        }
+      },
+      "print_hours": {
+        "name": "Druckstunden"
+      },
+      "printer_queue": {
+        "name": "Warteschlange"
+      },
+      "ams_humidity": {
+        "name": "Luftfeuchtigkeit"
+      },
+      "ams_temperature": {
+        "name": "Temperatur"
+      },
+      "drying_remaining_time": {
+        "name": "Trocknen Restzeit"
+      },
+      "drying_temperature": {
+        "name": "Trocknungstemperatur"
+      },
+      "total_prints": {
+        "name": "Drucke"
+      },
+      "successful_prints": {
+        "name": "Erfolgreiche Drucke"
+      },
+      "failed_prints": {
+        "name": "Fehlgeschlagene Drucke"
+      },
+      "cancelled_prints": {
+        "name": "Abgebrochene Drucke"
+      },
+      "print_hours_total": {
+        "name": "Druckzeit"
+      },
+      "filament_used": {
+        "name": "Filament verbraucht"
+      },
+      "queue": {
+        "name": "Warteschlange"
+      },
+      "active_filament": {
+        "name": "Aktives Filament",
+        "state": {
+          "empty": "Leer",
+          "none": "Keins"
+        }
+      },
+      "external_spool": {
+        "name": "Externe Spule",
+        "state": {
+          "empty": "Leer"
+        }
+      },
+      "left_external_spool": {
+        "name": "Linke externe Spule",
+        "state": {
+          "empty": "Leer"
+        }
+      },
+      "right_external_spool": {
+        "name": "Rechte externe Spule",
+        "state": {
+          "empty": "Leer"
+        }
+      },
+      "tray_1": {
+        "name": "Fach 1",
+        "state": {
+          "empty": "Leer"
+        }
+      },
+      "tray_2": {
+        "name": "Fach 2",
+        "state": {
+          "empty": "Leer"
+        }
+      },
+      "tray_3": {
+        "name": "Fach 3",
+        "state": {
+          "empty": "Leer"
+        }
+      },
+      "tray_4": {
+        "name": "Fach 4",
+        "state": {
+          "empty": "Leer"
+        }
+      },
+      "connected_nozzle": {
+        "name": "Verbundene Düse",
+        "state": {
+          "left": "Links",
+          "right": "Rechts"
+        }
+      },
+      "stage": {
+        "name": "Arbeitsschritt",
+        "state": {
+          "absolute_accuracy_calibration": "Absolute Genauigkeitskalibrierung",
+          "active_arc_fitting": "Aktive Lichtbogenanpassung",
+          "auto_bed_leveling": "Automatische Bettnivellierung",
+          "bed_level_high_temperature": "Hochtemperatur -Auto -Bettniveau",
+          "bed_level_phase_1": "Auto -Bett -Leveling - Phase 1",
+          "bed_level_phase_2": "Auto -Bett -Leveling - Phase 2",
+          "build_plate_alignment_detection": "Erkennung der Ausrichtung der Bauplatte",
+          "calibrate_birdeye_camera": "Kalibrieren Sie die Vogelkamera",
+          "calibrate_nozzle_offset": "Düsenversetztkalibrierung",
+          "calibrating_blade_holder_position": "Kalibrieren der Position des Klingenhalters",
+          "calibrating_camera_offset": "Kamera-Offset kalibrieren",
+          "calibrating_cutter_model_offset": "Offsetkalibrierung des Schneidmoduls",
+          "calibrating_detection_nozzle_clumping": "Kalibrieren der Erkennungsposition der Düsenverklumpung",
+          "calibrating_extrusion": "Kalibrierung der Extrusion",
+          "calibrating_extrusion_flow": "Kalibrierung des Extrusionsflusses",
+          "calibrating_live_view_camera": "Kalibrierung der Live View-Kamera",
+          "calibrating_micro_lidar": "Kalibrierung des Mikro-Lidars",
+          "calibrating_motor_noise": "Motorgeräusch kalibrieren",
+          "changing_filament": "Filament wechseln",
+          "check_absolute_accuracy_after_calibration": "Überprüfen Sie den Drucker die absolute Genauigkeit nach der Kalibrierung",
+          "check_absolute_accuracy_before_calibration": "Überprüfen Sie den Drucker Absolute Genauigkeit vor der Kalibrierung",
+          "check_birdeye_camera_position": "Autoscheck: Birdeye -Kamera -Position",
+          "check_door_and_cover": "Autoscheck: Tür und obere Abdeckung",
+          "check_material": "Automatische Prüfung: Material",
+          "check_material_position": "Automatische Prüfung: Materialposition",
+          "check_plaform": "Autoscheck: Plattform",
+          "check_quick_release": "Automatische Prüfung: Schnellspannhebel",
+          "checking_extruder_temperature": "Kontrolle der Extrudertemperatur",
+          "cleaning_nozzle_tip": "Reinigung der Düsenspitze",
+          "cooling_chamber": "Kühlkammer",
+          "cooling_nozzle": "Düse wird gekühlt",
+          "filament_loading": "Filamentbeladung",
+          "filament_unloading": "Entladen des Filaments",
+          "heatbed_preheating": "Heizbettvorwärmung",
+          "heatbed_stabilizing": "Heizbett stabilisieren",
+          "heatbed_surface_foreign_object_detection": "Erkennung von Fremdkörpern auf der Heizbettoberfläche",
+          "heatbed_underside_foreign_object_detection": "Erkennung von Fremdkörpern an der Unterseite des Heizbetts",
+          "heated_bedcooling": "Erhitzte Bettkühlung",
+          "heating_chamber": "Heizkammer",
+          "heating_hotend": "Hotend wird erhitzt",
+          "homing_blade_holder": "Referenzmesserhalter",
+          "homing_toolhead": "Druckkopf fährt zur Referenzposition",
+          "hotend_pick_place_test": "Hotend-Pick-and-Place-Test",
+          "hotend_type_detection": "Erkennung des Hotend-Typs",
+          "identifying_build_plate_type": "Identifizierung der Bauplatte",
+          "idle": "Leerlauf",
+          "inspecting_first_layer": "Inspektion der ersten Schicht",
+          "laser_calibration": "Laserkalibrierung",
+          "m400_pause": "M400 Pause",
+          "measuring_rotary_attachment": "Messdrehaufsatz",
+          "measuring_surface": "Messfläche",
+          "motor_noise_showoff": "Motorgeräusche kommen zur Geltung",
+          "moving_toolhead_above_purge_chute": "Beweglicher Werkzeugkopf über dem Spülschacht",
+          "moving_toolhead_to_center_of_heatbed": "Bewegen des Werkzeugkopfes in die Mitte des Heizbetts",
+          "paused_ams_lost": "Pausiert wegen AMS-Verlust",
+          "paused_chamber_temperature_control_error": "Aufgrund eines Fehlers bei der Kammertemperaturregelung angehalten",
+          "paused_cutter_error": "Aufgrund eines Schneidefehlers angehalten",
+          "paused_filament_runout": "Pausiert, weil das Filament leer ist",
+          "paused_first_layer_error": "Aufgrund eines Fehlers auf der ersten Ebene pausiert",
+          "paused_front_cover_falling": "Pause, weil die Abdeckung des Druckkopf abgefallen ist",
+          "paused_heat_bed_temperature_malfunction": "Pausiert aufgrund einer Störung der Wärmebetttemperatur",
+          "paused_low_fan_speed_heat_break": "Pausiert: Hotend-Lüfter dreht zu langsam",
+          "paused_nozzle_clog": "Wegen verstopfter Düse unterbrochen",
+          "paused_nozzle_filament_covered_detected": "Pausiert",
+          "paused_nozzle_temperature_malfunction": "Pausiert aufgrund einer Störung der Düsentemperatur",
+          "paused_skipped_step": "Wegen übersprungener Schritte angehalten",
+          "paused_user": "Der Druckvorgang wurde vom Benutzer angehalten",
+          "paused_user_gcode": "Angehalten durch vom Benutzer hinzugefügte Gcode-Pauseanweisung",
+          "pre_extrusion_before_printing": "Vorextrusion vor dem Drucken",
+          "preparing_ams": "AMS vorbereiten",
+          "preparing_hotend": "Hotend wird vorbereitet",
+          "print_calibration_lines": "Drucken von Kalibrierungslinien",
+          "printing": "Drucken",
+          "purifying_chamber_air": "Kammerluft reinigen",
+          "scanning_bed_surface": "Abtasten der Oberfläche des Bettes",
+          "sweeping_xy_mech_mode": "Fegen im XY-Mechanik-Modus",
+          "thermal_preconditioning": "Thermische Vorkonditionierung zur Optimierung der ersten Schicht",
+          "unknown": "Unbekannt",
+          "waiting_chamber_temperature_equalize": "Warten auf den Temperaturausgleich in der Kammer",
+          "waiting_for_heatbed_temperature": "Warten darauf, dass das Heizbett die Zieltemperatur erreicht"
+        }
+      },
+      "maintenance": {
+        "name": "Wartung",
+        "state": {
+          "ok": "In Ordnung",
+          "due_soon": "Bald fällig",
+          "overdue": "Überfällig"
+        }
+      }
+    },
+    "binary_sensor": {
+      "printing": {
+        "name": "Druck läuft"
+      },
+      "online": {
+        "name": "Verbindung"
+      },
+      "door": {
+        "name": "Tür"
+      },
+      "plate_clear_needed": {
+        "name": "Platte räumen"
+      },
+      "hms_errors": {
+        "name": "HMS-Meldungen"
+      },
+      "timelapse": {
+        "name": "Zeitraffer"
+      },
+      "ams_active": {
+        "name": "Aktiv"
+      },
+      "ams_drying": {
+        "name": "Trocknet"
+      },
+      "cloud_connected": {
+        "name": "Bambu-Konto"
+      }
+    },
+    "button": {
+      "pause": {
+        "name": "Druck pausieren"
+      },
+      "resume": {
+        "name": "Druck fortsetzen"
+      },
+      "stop": {
+        "name": "Druck stoppen"
+      },
+      "plate_cleared": {
+        "name": "Platte frei"
+      },
+      "clear_hms": {
+        "name": "HMS-Meldungen löschen"
+      },
+      "refresh": {
+        "name": "Status neu lesen"
+      },
+      "stop_drying": {
+        "name": "Trocknen stoppen"
+      }
+    },
+    "light": {
+      "chamber_light": {
+        "name": "Kammerlicht"
+      }
+    },
+    "fan": {
+      "part_fan": {
+        "name": "Bauteillüfter"
+      },
+      "aux_fan": {
+        "name": "Hilfslüfter"
+      },
+      "chamber_fan": {
+        "name": "Kammerlüfter"
+      },
+      "second_aux_fan": {
+        "name": "Zweiter Hilfslüfter"
+      }
+    },
+    "number": {
+      "nozzle_target_temperature": {
+        "name": "Düse Zieltemperatur"
+      },
+      "left_nozzle_target_temperature": {
+        "name": "Linke Düse Zieltemperatur"
+      },
+      "right_nozzle_target_temperature": {
+        "name": "Rechte Düse Zieltemperatur"
+      },
+      "bed_target_temperature": {
+        "name": "Bett Zieltemperatur"
+      },
+      "chamber_target_temperature": {
+        "name": "Kammer Zieltemperatur"
+      }
+    },
+    "select": {
+      "print_speed": {
+        "name": "Druckgeschwindigkeit",
+        "state": {
+          "silent": "Leise",
+          "standard": "Standard",
+          "sport": "Sport",
+          "ludicrous": "Ludicrous"
+        }
+      },
+      "airduct_mode": {
+        "name": "Luftkanalmodus",
+        "state": {
+          "cooling": "Kühlen",
+          "heating": "Heizen",
+          "laser": "Laser"
+        }
+      },
+      "active_nozzle": {
+        "name": "Aktive Düse",
+        "state": {
+          "left": "Links",
+          "right": "Rechts"
+        }
+      }
+    },
+    "switch": {
+      "ai_monitoring": {
+        "name": "KI-Drucküberwachung"
+      },
+      "spaghetti_detection": {
+        "name": "Spaghetti-Erkennung"
+      },
+      "first_layer_inspection": {
+        "name": "Prüfung der ersten Schicht"
+      },
+      "build_plate_detection": {
+        "name": "Druckplatten-Erkennung"
+      },
+      "pileup_detection": {
+        "name": "Stau im Auswurfschacht erkennen"
+      },
+      "clumping_detection": {
+        "name": "Verklumpung an der Düse erkennen"
+      },
+      "air_printing_detection": {
+        "name": "Luftdruck erkennen"
+      },
+      "step_loss_recovery": {
+        "name": "Schrittverlust ausgleichen"
+      },
+      "allow_skip_objects": {
+        "name": "Objekte überspringen erlauben"
+      },
+      "ams_filament_backup": {
+        "name": "AMS-Reservespule"
+      }
+    },
+    "camera": {
+      "camera": {
+        "name": "Kamera"
+      }
+    },
+    "image": {
+      "cover": {
+        "name": "Titelbild"
+      }
+    },
+    "event": {
+      "print_event": {
+        "name": "Druck",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Gestartet",
+              "paused": "Pausiert",
+              "resumed": "Fortgesetzt",
+              "finished": "Fertig",
+              "cancelled": "Abgebrochen",
+              "failed": "Fehlgeschlagen"
+            }
+          }
+        }
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
+      },
+      "bambuddy_update": {
+        "name": "Bambuddy"
+      }
+    }
+  },
+  "exceptions": {
+    "not_allowed": {
+      "message": "Der API-Schlüssel darf das nicht. Er braucht „Control Printer“."
+    },
+    "command_failed": {
+      "message": "Bambuddy hat abgelehnt: {reason}"
+    },
+    "not_printing": {
+      "message": "Es läuft kein Druck."
+    },
+    "not_paused": {
+      "message": "Es ist kein Druck pausiert."
+    },
+    "no_job": {
+      "message": "Das geht nur während eines Drucks."
+    },
+    "job_running": {
+      "message": "Das geht nicht während eines Drucks."
+    },
+    "laser_mode": {
+      "message": "Diesen Modus stellt der Drucker selbst ein."
+    },
+    "unknown_device": {
+      "message": "Dieses Gerät gehört nicht zu Bambu Buddy."
+    },
+    "not_an_ams": {
+      "message": "Wähl ein AMS, nicht den Drucker."
+    },
+    "not_a_slot": {
+      "message": "Wähl den Sensor eines AMS-Fachs oder einer externen Spule."
+    },
+    "which_bambuddy": {
+      "message": "Es sind mehrere Bambuddy eingerichtet: nenn ein Gerät von dem, das du meinst."
+    },
+    "unknown_task": {
+      "message": "Der Drucker hat keine Wartungsaufgabe mit dieser Nummer."
+    },
+    "what_to_print": {
+      "message": "Nenn eine Datei aus der Bibliothek oder ein Archiv."
+    },
+    "which_model": {
+      "message": "Nenn eine MakerWorld-Adresse oder eine Modellnummer."
+    }
+  },
+  "issues": {
+    "printer_gone": {
+      "title": "Ein Drucker fehlt in Bambuddy",
+      "description": "{count} gewählte Drucker gibt es in Bambuddy nicht mehr. Speicher unter Konfigurieren, Drucker wählen die Liste neu, dann verschwinden sie auch hier."
+    },
+    "read_only": {
+      "title": "Bambu Buddy kann nur lesen",
+      "description": "Dem API-Schlüssel fehlt „Control Printer“: Knöpfe, Licht, Lüfter und Temperaturen fehlen. Bambuddy kann einem Schlüssel kein Recht nachträglich geben. Leg einen neuen Schlüssel an und trag ihn über Neu konfigurieren ein."
+    },
+    "cloud_expired": {
+      "title": "Das Bambu-Konto ist abgelaufen",
+      "description": "MakerWorld geht nicht mehr. Melde dich in Bambuddy ({url}) neu beim Bambu-Konto an."
+    }
+  },
+  "services": {
+    "load_filament": {
+      "name": "Filament laden",
+      "description": "Lädt das Filament eines Fachs oder einer externen Spule.",
+      "fields": {
+        "entity_id": {
+          "name": "Fach",
+          "description": "Der Sensor des Fachs oder der Spule."
+        }
+      }
+    },
+    "unload_filament": {
+      "name": "Filament entladen",
+      "description": "Zieht das geladene Filament zurück.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Drucker"
+        }
+      }
+    },
+    "refresh_rfid": {
+      "name": "Chip der Spule neu lesen",
+      "description": "Liest den Chip der Spule in einem AMS-Fach neu.",
+      "fields": {
+        "entity_id": {
+          "name": "Fach",
+          "description": "Fach"
+        }
+      }
+    },
+    "start_drying": {
+      "name": "Trocknen starten",
+      "description": "Trocknet das Filament in einem AMS 2 Pro oder AMS HT.",
+      "fields": {
+        "device_id": {
+          "name": "AMS",
+          "description": "AMS"
+        },
+        "temperature": {
+          "name": "Temperatur",
+          "description": "Temperatur"
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Dauer"
+        },
+        "filament": {
+          "name": "Filament",
+          "description": "Die Sorte, zum Beispiel PLA. Kann leer bleiben."
+        },
+        "rotate_tray": {
+          "name": "Spulen drehen",
+          "description": "Spulen drehen"
+        }
+      }
+    },
+    "stop_drying": {
+      "name": "Trocknen stoppen",
+      "description": "Beendet das Trocknen eines AMS.",
+      "fields": {
+        "device_id": {
+          "name": "AMS",
+          "description": "AMS"
+        }
+      }
+    },
+    "get_print_objects": {
+      "name": "Objekte des Auftrags holen",
+      "description": "Listet die Objekte des laufenden Auftrags mit ihren Nummern.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Drucker"
+        }
+      }
+    },
+    "skip_objects": {
+      "name": "Objekte überspringen",
+      "description": "Druckt die genannten Objekte des laufenden Auftrags nicht weiter.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Drucker"
+        },
+        "objects": {
+          "name": "Objekte",
+          "description": "Die Nummern aus „Objekte des Auftrags holen“."
+        }
+      }
+    },
+    "move_axis": {
+      "name": "Achse bewegen",
+      "description": "Bewegt den Druckkopf oder das Bett.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Drucker"
+        },
+        "axis": {
+          "name": "Achse",
+          "description": "Achse"
+        },
+        "distance": {
+          "name": "Strecke",
+          "description": "Strecke"
+        }
+      }
+    },
+    "home_axes": {
+      "name": "Achsen referenzieren",
+      "description": "Fährt die Achsen in ihre Grundstellung.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Drucker"
+        },
+        "axes": {
+          "name": "Achsen",
+          "description": "Achsen"
+        }
+      }
+    },
+    "extrude": {
+      "name": "Fördern oder zurückziehen",
+      "description": "Fördert Filament durch die heiße Düse. Negativ zieht zurück.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Drucker"
+        },
+        "distance": {
+          "name": "Strecke",
+          "description": "Strecke"
+        }
+      }
+    },
+    "mark_maintenance_done": {
+      "name": "Wartung als erledigt melden",
+      "description": "Meldet Bambuddy, dass eine Wartungsaufgabe erledigt ist.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Drucker"
+        },
+        "task_id": {
+          "name": "Aufgabe",
+          "description": "Die Nummer aus dem Attribut „tasks“ des Wartungssensors."
+        },
+        "notes": {
+          "name": "Notiz",
+          "description": "Notiz"
+        }
+      }
+    },
+    "queue_add": {
+      "name": "In die Warteschlange einreihen",
+      "description": "Reiht eine Datei aus Bambuddys Bibliothek oder einen archivierten Druck für einen Drucker ein.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Drucker"
+        },
+        "library_file_id": {
+          "name": "Datei der Bibliothek",
+          "description": "Datei der Bibliothek"
+        },
+        "archive_id": {
+          "name": "Archiv",
+          "description": "Archiv"
+        },
+        "plate_id": {
+          "name": "Platte",
+          "description": "Platte"
+        },
+        "ams_mapping": {
+          "name": "Fächer",
+          "description": "Welches Fach welches Filament der Datei liefert, als Liste von Fachnummern."
+        },
+        "manual_start": {
+          "name": "Auf Start von Hand warten",
+          "description": "Auf Start von Hand warten"
+        },
+        "timelapse": {
+          "name": "Zeitraffer",
+          "description": "Zeitraffer"
+        }
+      }
+    },
+    "queue_start": {
+      "name": "Auftrag der Warteschlange starten",
+      "description": "Startet einen Auftrag, der in der Warteschlange wartet.",
+      "fields": {
+        "item_id": {
+          "name": "Auftrag",
+          "description": "Die Nummer aus dem Attribut „items“ des Warteschlangen-Sensors."
+        },
+        "device_id": {
+          "name": "Bambuddy",
+          "description": "Nur bei mehreren Bambuddy nötig."
+        }
+      }
+    },
+    "queue_cancel": {
+      "name": "Auftrag der Warteschlange abbrechen",
+      "description": "Nimmt einen wartenden Auftrag aus der Warteschlange.",
+      "fields": {
+        "item_id": {
+          "name": "Auftrag",
+          "description": "Auftrag"
+        },
+        "device_id": {
+          "name": "Bambuddy",
+          "description": "Bambuddy"
+        }
+      }
+    },
+    "makerworld_import": {
+      "name": "Aus MakerWorld importieren",
+      "description": "Holt ein MakerWorld-Modell in Bambuddys Bibliothek. Braucht das Bambu-Konto.",
+      "fields": {
+        "url": {
+          "name": "Adresse",
+          "description": "Die Seite des Modells bei MakerWorld."
+        },
+        "model_id": {
+          "name": "Modellnummer",
+          "description": "Statt der Adresse."
+        },
+        "profile_id": {
+          "name": "Druckprofil",
+          "description": "Druckprofil"
+        },
+        "device_id": {
+          "name": "Bambuddy",
+          "description": "Bambuddy"
+        }
+      }
+    }
+  }
+}

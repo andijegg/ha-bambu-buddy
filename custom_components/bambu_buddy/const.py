@@ -1,0 +1,56 @@
+"""Constants of the Bambu Buddy integration."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+DOMAIN = "bambu_buddy"
+
+CONF_PRINTERS = "printers"
+# Options
+CONF_CAMERA = "camera"
+CONF_QUEUE = "queue"
+CONF_MAINTENANCE = "maintenance"
+CONF_STATISTICS = "statistics"
+CONF_AUTO_ACKNOWLEDGE = "auto_acknowledge_minutes"
+
+DEFAULT_AUTO_ACKNOWLEDGE = 10
+
+# With the live connection up, the timer is only a net.
+POLL_LIVE = timedelta(seconds=30)
+POLL_ALONE = timedelta(seconds=10)
+# While Bambuddy has not said how a job ended.
+POLL_VERDICT = 5
+# Maintenance, queue, statistics, updates.
+POLL_SERVER = timedelta(minutes=5)
+# After a command, the printer needs a moment before its status shows it.
+COMMAND_SETTLE = 1.5
+
+LIVE_BACKOFF_FIRST = 5
+LIVE_BACKOFF_MAX = 300
+
+# Fired on the bus for every print event: {printer_id, serial, name, type, job}.
+EVENT_BAMBU = "bambu_buddy_event"
+
+# What the key's owner must hold.
+PERMISSION_READ = "printers:read"
+PERMISSION_CONTROL = "printers:control"
+PERMISSION_CAMERA = "camera:view"
+PERMISSION_CLOUD = "cloud:auth"
+PERMISSION_CREATE_KEY = "api_keys:create"
+
+# The key the guided setup creates.
+KEY_NAME = "Home Assistant"
+KEY_RIGHTS = {
+    "can_read_status": True,
+    "can_control_printer": True,
+    "can_queue": True,
+    "can_manage_maintenance": True,
+    "can_manage_library": True,
+    "can_access_cloud": True,
+    "can_manage_inventory": False,
+    "can_manage_archives": False,
+    "can_manage_projects": False,
+}
+
+CARD_URL = "/bambu_buddy/bambu-buddy-card.js"
