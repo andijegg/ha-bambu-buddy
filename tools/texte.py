@@ -27,8 +27,8 @@ t("config.step.user.data.url", "Address", "Adresse")
 t("config.step.user.data.verify_ssl", "Verify the SSL certificate", "SSL-Zertifikat prüfen")
 t(
     "config.step.user.data_description.url",
-    "For example 192.168.1.50:8050 or https://bambuddy.example.com",
-    "Zum Beispiel 192.168.1.50:8050 oder https://bambuddy.example.com",
+    "For example 192.168.1.50:8050 or bambuddy.example.com",
+    "Zum Beispiel 192.168.1.50:8050 oder bambuddy.example.com",
 )
 t(
     "config.step.user.data_description.verify_ssl",

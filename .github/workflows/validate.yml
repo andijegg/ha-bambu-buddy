@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv venv --python 3.13 .venv
+      - run: uv venv --python 3.14 .venv
       - run: uv pip install --python .venv/bin/python pytest-homeassistant-custom-component PyTurboJPEG ruff
       - run: .venv/bin/ruff check .
       - run: .venv/bin/python -m pytest -q

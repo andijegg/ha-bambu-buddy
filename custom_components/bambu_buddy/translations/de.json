@@ -9,7 +9,7 @@
           "verify_ssl": "SSL-Zertifikat prüfen"
         },
         "data_description": {
-          "url": "Zum Beispiel 192.168.1.50:8050 oder https://bambuddy.example.com",
+          "url": "Zum Beispiel 192.168.1.50:8050 oder bambuddy.example.com",
           "verify_ssl": "Zählt nur bei einer https-Adresse. Bei einem selbst ausgestellten Zertifikat ausschalten."
         }
       },
