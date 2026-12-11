@@ -24,8 +24,9 @@ This is a community project. It is not part of Bambuddy and not affiliated with 
 
 ## Install
 
-With HACS: add `https://github.com/andijegg/ha-bambu-buddy` as a custom repository of type Integration, install
-"Bambu Buddy", restart Home Assistant.
+With the Marketplace (called HACS before Home Assistant 2026.11): add
+`https://github.com/andijegg/ha-bambu-buddy` as a custom repository of type Integration, install "Bambu Buddy",
+restart Home Assistant.
 
 By hand: copy `custom_components/bambu_buddy` to `/config/custom_components/bambu_buddy` and restart Home Assistant.
 
