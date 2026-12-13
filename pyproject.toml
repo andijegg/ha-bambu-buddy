@@ -1,6 +1,6 @@
 [project]
 name = "ha-bambu-buddy"
-version = "0.13.0"
+version = "1.1"
 description = "Home Assistant integration for Bambuddy"
 requires-python = ">=3.13"
 license = "MIT"
