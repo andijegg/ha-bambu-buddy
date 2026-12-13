@@ -357,3 +357,25 @@ def test_auto_acknowledge_can_be_set(raw_h2c) -> None:
 )
 def test_classify(status, reason, has_hms, expected) -> None:
     assert classify(status, reason, has_hms) == expected
+
+
+def test_acknowledged_before_the_print_log_knew_survives_a_restart(raw_h2c) -> None:
+    # The plate is cleared minutes after the end, with only the time the end was seen here.
+    tracker = running_tracker(raw_h2c)
+    tracker.update(state(raw_h2c, "FINISH", progress=100.0), T0)
+    assert tracker.acknowledge() is True
+    key = tracker.acknowledged_key
+
+    # After a restart the end carries the print log's time, a few seconds off: still the same end.
+    again = PrintTracker()
+    again.restore(key)
+    again.update(state(raw_h2c, "FINISH", progress=100.0), T0 + minutes(9))
+    again.apply_log_entry(log_entry("completed", ended=T0 - timedelta(seconds=20)))
+    assert again.update(state(raw_h2c, "FINISH", progress=100.0), T0 + minutes(9)).status is PrintStatus.IDLE
+
+    # The same job printed once more and ended an hour later is another end.
+    later = PrintTracker()
+    later.restore(key)
+    later.update(state(raw_h2c, "FINISH", progress=100.0), T0 + minutes(70))
+    later.apply_log_entry(log_entry("completed", ended=T0 + minutes(60)))
+    assert later.update(state(raw_h2c, "FINISH", progress=100.0), T0 + minutes(70)).status is PrintStatus.FINISHED

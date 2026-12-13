@@ -62,6 +62,8 @@ class PrintEvent(StrEnum):
     FAILED = "failed"
 
 
+# Two times for one job end, no further apart than this, are the same end.
+SAME_END = timedelta(minutes=10)
 ACTIVE_STATES = frozenset({"PREPARE", "SLICING", "RUNNING", "PAUSE"})
 END_STATES = frozenset({"FINISH", "FAILED"})
 _STATUS_BY_STATE = {
@@ -192,6 +194,27 @@ class PrintTracker:
     def _end_key(self) -> str:
         ended = self._result.ended_at if self._result and self._result.ended_at else self._ended_at
         return f"{self._job_name or ''}|{ended.isoformat() if ended else ''}"
+
+    def _is_acknowledged(self) -> bool:
+        """The end shown now is the one that was acknowledged.
+
+        The same end can carry two times: the moment it was seen here, and after a restart the
+        one from the print log. A few minutes apart, with the same job name, is the same end.
+        """
+        key = self._acknowledged_key
+        if key is None:
+            return False
+        now_key = self._end_key()
+        if key == now_key:
+            return True
+        name, _, at = key.rpartition("|")
+        now_name, _, now_at = now_key.rpartition("|")
+        if name != now_name or not at or not now_at:
+            return False
+        try:
+            return abs(datetime.fromisoformat(at) - datetime.fromisoformat(now_at)) <= SAME_END
+        except (TypeError, ValueError):
+            return False
 
     # --- input ----------------------------------------------------------
 
@@ -347,7 +370,7 @@ class PrintTracker:
         status = self._failed_status() if current == "FAILED" else _STATUS_BY_STATE.get(current, PrintStatus.UNKNOWN)
         if current not in END_STATES:
             return status
-        if self._acknowledged_key is not None and self._acknowledged_key == self._end_key():
+        if self._is_acknowledged():
             return PrintStatus.IDLE
         delay = self._auto.get(status)
         ended = self._result.ended_at if self._result and self._result.ended_at else self._ended_at
