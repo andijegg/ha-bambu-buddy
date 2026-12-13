@@ -74,6 +74,8 @@ async def async_setup_entry(
     for printer_id, data in coordinator.data.items():
         entities.extend(BambuButton(coordinator, printer_id, description) for description in BUTTONS)
         entities.append(BambuPlateCleared(coordinator, printer_id))
+        if coordinator.plate_ai:
+            entities.append(BambuCheckPlate(coordinator, printer_id))
         entities.extend(
             BambuStopDrying(coordinator, printer_id, unit.id)
             for unit in data.state.ams
@@ -113,6 +115,19 @@ class BambuPlateCleared(BambuPrinterEntity, ButtonEntity):
         if self.printer.state.awaiting_plate_clear:
             await self.coordinator.async_command(self.coordinator.client.clear_plate(self._printer_id))
         await self.coordinator.async_acknowledge(self._printer_id)
+
+
+class BambuCheckPlate(BambuPrinterEntity, ButtonEntity):
+    """Looks at the plate now, whatever the printer is doing."""
+
+    _attr_translation_key = "check_plate"
+
+    def __init__(self, coordinator: BambuCoordinator, printer_id: int) -> None:
+        super().__init__(coordinator, printer_id, "check_plate")
+
+    async def async_press(self) -> None:
+        if await self.coordinator.async_check_plate(self._printer_id) is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_plate_view")
 
 
 class BambuStopDrying(BambuAmsEntity, ButtonEntity):

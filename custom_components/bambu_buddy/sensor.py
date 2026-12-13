@@ -27,6 +27,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import AmsUnit, JobResult, PrintStatus, RackNozzle, Tray
 from .api.models import EXTRUDER_LEFT, TRAY_EXTERNAL
+from .api.plate import PLATE_STATES, PLATE_TYPES
 from .api.stages import STAGE_KEYS, stage_key
 from .coordinator import BambuConfigEntry, BambuCoordinator, PrinterData, ServerData
 from .entity import BambuAmsEntity, BambuPrinterEntity, BambuServerEntity
@@ -511,6 +512,9 @@ async def async_setup_entry(
         entities.extend(
             BambuRackSensor(coordinator, printer_id, nozzle.id) for nozzle in data.state.nozzle_rack if nozzle.in_rack
         )
+        if coordinator.plate_ai:
+            entities.append(BambuPlateSensor(coordinator, printer_id))
+            entities.append(BambuPlateTypeSensor(coordinator, printer_id))
         if printer_id in server.maintenance:
             entities.append(BambuMaintenanceSensor(coordinator, printer_id))
             entities.append(BambuPrintHoursSensor(coordinator, printer_id))
@@ -539,6 +543,47 @@ class BambuSensor(BambuPrinterEntity, SensorEntity):
         if self.entity_description.attributes_fn is None:
             return None
         return self.entity_description.attributes_fn(self.printer)
+
+
+class BambuPlateSensor(BambuPrinterEntity, SensorEntity):
+    """What the model saw on the plate at its last look."""
+
+    _attr_translation_key = "plate"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(PLATE_STATES)
+    _available_offline = True
+
+    def __init__(self, coordinator: BambuCoordinator, printer_id: int) -> None:
+        super().__init__(coordinator, printer_id, "plate")
+
+    @property
+    def native_value(self) -> str | None:
+        view = self.coordinator.plate_views.get(self._printer_id)
+        return view.plate if view else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        view = self.coordinator.plate_views.get(self._printer_id)
+        if view is None:
+            return None
+        return {"confidence": view.confidence, "note": view.note, "looked_at": view.at}
+
+
+class BambuPlateTypeSensor(BambuPrinterEntity, SensorEntity):
+    """What is mounted as the bed, as the model saw it."""
+
+    _attr_translation_key = "plate_type"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(PLATE_TYPES)
+    _available_offline = True
+
+    def __init__(self, coordinator: BambuCoordinator, printer_id: int) -> None:
+        super().__init__(coordinator, printer_id, "plate_type")
+
+    @property
+    def native_value(self) -> str | None:
+        view = self.coordinator.plate_views.get(self._printer_id)
+        return view.plate_type if view else None
 
 
 class BambuAmsSensor(BambuAmsEntity, SensorEntity):

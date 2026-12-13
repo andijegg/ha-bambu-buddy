@@ -414,3 +414,42 @@ async def test_unload(hass: HomeAssistant, setup) -> None:
     await hass.async_block_till_done()
     assert setup.state is ConfigEntryState.NOT_LOADED
     assert state(hass, "sensor.alpha_h2c_print_status") == STATE_UNAVAILABLE
+
+
+async def test_ams_without_its_serial_is_no_second_device(hass: HomeAssistant, setup, bambuddy) -> None:
+    entry = setup
+    devices = dr.async_get(hass)
+    coordinator = entry.runtime_data
+    # Left from a start at which the AMS HT C did not say its serial.
+    stale = devices.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, coordinator.ams_fallback_key(1, 130))},
+        name="Alpha H2C AMS HT C",
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    # The left-over is gone; the unit is there once.
+    assert devices.async_get(stale.id) is None
+    named = [
+        device
+        for device in dr.async_entries_for_config_entry(devices, entry.entry_id)
+        if device.name == "Alpha H2C AMS HT C"
+    ]
+    assert len(named) == 1
+
+    # The unit stops saying its serial: it stays the device it was.
+    coordinator = entry.runtime_data
+    known = coordinator.ams_key(1, 130)
+    raw = bambuddy.statuses_raw[1]
+    for unit in raw["ams"]:
+        if unit["id"] == 130:
+            unit["serial_number"] = None
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.ams_key(1, 130) == known
+    named = [
+        device
+        for device in dr.async_entries_for_config_entry(devices, entry.entry_id)
+        if device.name == "Alpha H2C AMS HT C"
+    ]
+    assert len(named) == 1

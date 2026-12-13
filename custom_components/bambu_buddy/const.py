@@ -19,7 +19,13 @@ CONF_PLATE_SENSORS = "plate_sensors"
 CONF_PLATE_EMPTY_STATE = "plate_empty_state"
 CONF_PLATE_EMPTY_MINUTES = "plate_empty_minutes"
 
+# A model that looks at the camera picture: an ai_task entity, how often, and what the owner wants it to know.
+CONF_PLATE_AI = "plate_ai_task"
+CONF_PLATE_AI_MINUTES = "plate_ai_minutes"
+CONF_PLATE_AI_HINT = "plate_ai_hint"
+
 DEFAULT_AUTO_ACKNOWLEDGE = 10
+DEFAULT_PLATE_AI_MINUTES = 5
 DEFAULT_PLATE_EMPTY_STATE = "empty"
 DEFAULT_PLATE_EMPTY_MINUTES = 2
 
@@ -30,6 +36,8 @@ POLL_ALONE = timedelta(seconds=10)
 POLL_VERDICT = 5
 # Maintenance, queue, statistics, updates.
 POLL_SERVER = timedelta(minutes=5)
+# The chamber light needs a moment before the camera picture is bright.
+PLATE_LIGHT_SETTLE = 4
 # After a command, the printer needs a moment before its status shows it.
 COMMAND_SETTLE = 1.5
 

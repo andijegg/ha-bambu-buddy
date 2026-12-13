@@ -137,7 +137,7 @@
         "menu_options": {
           "printers": "Choose printers",
           "scope": "What to show",
-          "plate": "Sensor for the empty plate"
+          "plate": "Empty plate: AI and sensors"
         }
       },
       "printers": {
@@ -148,13 +148,17 @@
         }
       },
       "plate": {
-        "title": "Sensor for the empty plate",
-        "description": "Optional. Pick, per printer, a sensor that sees whether the plate is empty: for example a state classification from Frigate, or a helper fed by an AI that looks at the camera picture. After a print, the plate counts as cleared once the sensor has first seen the print and then reported the empty state for the set time. This does the same as \"Plate cleared\", so Bambuddy's queue may start the next print. Leave a printer empty to keep it manual.",
+        "title": "Empty plate: AI and sensors",
+        "description": "Optional. After a print the plate can be reported as cleared by itself.\n\nWith an AI: pick an AI task (Claude, OpenAI, Google or a local model with picture input). When a print has ended it gets the camera picture, then again at the interval below while the plate waits; it is only asked again when the picture has changed. Two looks in a row that find the plate empty count as \"Plate cleared\". The light is switched on for the look if it is off. This also adds the sensors \"Plate\" and \"Plate type\" and the button \"Check plate\".\n\nWith a sensor: instead, pick per printer a sensor that knows whether the plate is empty, for example a state classification from Frigate. A printer with a sensor is not shown to the AI.\n\nEither way Bambuddy is told, so its queue may start the next print.",
         "data": {
-          "plate_empty_state": "State that means empty",
-          "plate_empty_minutes": "Empty for at least"
+          "plate_ai_task": "AI task that looks at the camera picture",
+          "plate_ai_minutes": "Look every",
+          "plate_ai_hint": "What the AI should know",
+          "plate_empty_state": "Sensors: state that means empty",
+          "plate_empty_minutes": "Sensors: empty for at least"
         },
         "data_description": {
+          "plate_ai_hint": "Optional, for example: \"The white strip at the front edge is part of the printer.\"",
           "plate_empty_state": "The sensor's state when the plate is empty, for example \"empty\" for a classifier, or \"off\" for a binary sensor that is on while something lies on the plate."
         }
       }
@@ -465,6 +469,24 @@
           "due_soon": "Due soon",
           "overdue": "Overdue"
         }
+      },
+      "plate": {
+        "name": "Plate",
+        "state": {
+          "empty": "Empty",
+          "occupied": "Occupied",
+          "unclear": "Unclear"
+        }
+      },
+      "plate_type": {
+        "name": "Plate type",
+        "state": {
+          "build_plate": "Build plate",
+          "laser_platform": "Laser platform",
+          "cutting_mat": "Cutting mat",
+          "none": "No plate",
+          "unclear": "Unclear"
+        }
       }
     },
     "binary_sensor": {
@@ -517,6 +539,9 @@
       },
       "stop_drying": {
         "name": "Stop drying"
+      },
+      "check_plate": {
+        "name": "Check plate"
       }
     },
     "light": {
@@ -691,6 +716,9 @@
     },
     "which_model": {
       "message": "Name a MakerWorld address or a model number."
+    },
+    "no_plate_view": {
+      "message": "The plate could not be looked at: no camera picture, or no answer from the AI."
     }
   },
   "issues": {

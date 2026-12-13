@@ -48,6 +48,9 @@ from .const import (
     CONF_AUTO_ACKNOWLEDGE,
     CONF_CAMERA,
     CONF_MAINTENANCE,
+    CONF_PLATE_AI,
+    CONF_PLATE_AI_HINT,
+    CONF_PLATE_AI_MINUTES,
     CONF_PLATE_EMPTY_MINUTES,
     CONF_PLATE_EMPTY_STATE,
     CONF_PLATE_SENSORS,
@@ -55,6 +58,7 @@ from .const import (
     CONF_QUEUE,
     CONF_STATISTICS,
     DEFAULT_AUTO_ACKNOWLEDGE,
+    DEFAULT_PLATE_AI_MINUTES,
     DEFAULT_PLATE_EMPTY_MINUTES,
     DEFAULT_PLATE_EMPTY_STATE,
     DOMAIN,
@@ -80,6 +84,8 @@ _MINUTES = NumberSelector(
 )
 
 _PLATE_SENSOR = EntitySelector(EntitySelectorConfig(domain=["sensor", "binary_sensor"]))
+_PLATE_AI = EntitySelector(EntitySelectorConfig(domain="ai_task"))
+_PLATE_HINT = TextSelector(TextSelectorConfig(multiline=True))
 _PLATE_MINUTES = NumberSelector(
     NumberSelectorConfig(min=1, max=120, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="min")
 )
@@ -512,18 +518,30 @@ class BambuOptionsFlow(OptionsFlow):
             return self.async_create_entry(
                 data={
                     **entry.options,
+                    CONF_PLATE_AI: user_input.get(CONF_PLATE_AI) or None,
+                    CONF_PLATE_AI_MINUTES: int(user_input[CONF_PLATE_AI_MINUTES]),
+                    CONF_PLATE_AI_HINT: str(user_input.get(CONF_PLATE_AI_HINT) or "").strip() or None,
                     CONF_PLATE_SENSORS: sensors,
                     CONF_PLATE_EMPTY_STATE: str(user_input[CONF_PLATE_EMPTY_STATE]).strip(),
                     CONF_PLATE_EMPTY_MINUTES: int(user_input[CONF_PLATE_EMPTY_MINUTES]),
                 }
             )
         chosen = entry.options.get(CONF_PLATE_SENSORS) or {}
-        fields: dict[Any, Any] = {vol.Optional(label): _PLATE_SENSOR for label in labels}
+        fields: dict[Any, Any] = {
+            vol.Optional(CONF_PLATE_AI): _PLATE_AI,
+            vol.Required(CONF_PLATE_AI_MINUTES): _PLATE_MINUTES,
+            vol.Optional(CONF_PLATE_AI_HINT): _PLATE_HINT,
+        }
+        fields.update({vol.Optional(label): _PLATE_SENSOR for label in labels})
         fields[vol.Required(CONF_PLATE_EMPTY_STATE)] = str
         fields[vol.Required(CONF_PLATE_EMPTY_MINUTES)] = _PLATE_MINUTES
         suggested = {
             label: chosen[str(printer_id)] for label, printer_id in labels.items() if str(printer_id) in chosen
         }
+        suggested[CONF_PLATE_AI_MINUTES] = entry.options.get(CONF_PLATE_AI_MINUTES, DEFAULT_PLATE_AI_MINUTES)
+        for key in (CONF_PLATE_AI, CONF_PLATE_AI_HINT):
+            if entry.options.get(key):
+                suggested[key] = entry.options[key]
         suggested[CONF_PLATE_EMPTY_STATE] = entry.options.get(CONF_PLATE_EMPTY_STATE, DEFAULT_PLATE_EMPTY_STATE)
         suggested[CONF_PLATE_EMPTY_MINUTES] = entry.options.get(CONF_PLATE_EMPTY_MINUTES, DEFAULT_PLATE_EMPTY_MINUTES)
         return self.async_show_form(

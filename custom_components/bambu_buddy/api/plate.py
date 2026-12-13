@@ -1,5 +1,6 @@
-"""An empty plate, seen by a sensor: a camera classifier (Frigate's state
-classification, an AI vision helper) or anything else that knows.
+"""An empty plate, seen by a sensor (a camera classifier such as Frigate's
+state classification, or anything else that knows) or by a model that looks
+at the camera picture.
 
 The sensor does the looking. This module decides when its word counts: the
 print has ended, the sensor has seen the print on the plate since then, and
@@ -12,7 +13,10 @@ No Home Assistant imports, no clock of its own: the caller passes `now`.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 _NO_WORD = frozenset({"", "unknown", "unavailable", "none"})
 
@@ -52,4 +56,74 @@ class PlateWatch:
             return False
         self._seen_occupied = False
         self._empty_since = None
+        return True
+
+
+PLATE_STATES = ("empty", "occupied", "unclear")
+PLATE_TYPES = ("build_plate", "laser_platform", "cutting_mat", "none", "unclear")
+
+
+@dataclass(frozen=True, slots=True)
+class PlateView:
+    """What a look at the camera picture found."""
+
+    plate: str
+    plate_type: str
+    confidence: int
+    note: str
+    at: datetime
+
+    @classmethod
+    def from_answer(cls, answer: Mapping[str, Any], at: datetime) -> PlateView:
+        """Reads a model's answer; what is missing or made up becomes "unclear"."""
+        plate = str(answer.get("plate") or "").strip().lower()
+        plate_type = str(answer.get("plate_type") or "").strip().lower()
+        try:
+            confidence = max(0, min(100, int(float(answer.get("confidence") or 0))))
+        except (TypeError, ValueError):
+            confidence = 0
+        return cls(
+            plate=plate if plate in PLATE_STATES else "unclear",
+            plate_type=plate_type if plate_type in PLATE_TYPES else "unclear",
+            confidence=confidence,
+            note=str(answer.get("note") or "").strip()[:250],
+            at=at,
+        )
+
+
+class PlateLooks:
+    """When to look at one printer's plate, and when the looks say it is clear.
+
+    A look is due when the print has ended, then at each interval while the
+    plate still waits. The plate counts as cleared after `needed` looks in a
+    row that found it empty with at least `min_confidence`.
+    """
+
+    def __init__(self, interval: timedelta, needed: int = 2, min_confidence: int = 80) -> None:
+        self._interval = interval
+        self._needed = needed
+        self._min_confidence = min_confidence
+        self._last: datetime | None = None
+        self._empties = 0
+
+    def due(self, waiting: bool, now: datetime) -> bool:
+        """True when a look should start now; the caller then starts one."""
+        if not waiting:
+            self._last = None
+            self._empties = 0
+            return False
+        if self._last is not None and now - self._last < self._interval:
+            return False
+        self._last = now
+        return True
+
+    def result(self, view: PlateView | None) -> bool:
+        """Takes a look's finding (None: no picture, no answer). True once: cleared."""
+        if view is None or view.plate != "empty" or view.confidence < self._min_confidence:
+            self._empties = 0
+            return False
+        self._empties += 1
+        if self._empties < self._needed:
+            return False
+        self._empties = 0
         return True

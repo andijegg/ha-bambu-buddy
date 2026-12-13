@@ -20,6 +20,9 @@ from custom_components.bambu_buddy.const import (
     CONF_AUTO_ACKNOWLEDGE,
     CONF_CAMERA,
     CONF_MAINTENANCE,
+    CONF_PLATE_AI,
+    CONF_PLATE_AI_HINT,
+    CONF_PLATE_AI_MINUTES,
     CONF_PLATE_EMPTY_MINUTES,
     CONF_PLATE_EMPTY_STATE,
     CONF_PLATE_SENSORS,
@@ -291,14 +294,28 @@ async def test_options_plate_sensor(hass: HomeAssistant, setup, bambuddy) -> Non
     # One field per printer, under the printer's name.
     fields = [str(key) for key in result["data_schema"].schema]
     beta = next(field for field in fields if field.startswith("Beta"))
-    assert len(fields) == 3 + 2
+    assert len(fields) == 3 + 3 + 2
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {beta: "sensor.beta_plate", CONF_PLATE_EMPTY_STATE: " empty ", CONF_PLATE_EMPTY_MINUTES: 5}
+        result["flow_id"],
+        {
+            beta: "sensor.beta_plate",
+            CONF_PLATE_EMPTY_STATE: " empty ",
+            CONF_PLATE_EMPTY_MINUTES: 5,
+            CONF_PLATE_AI: "ai_task.looker",
+            CONF_PLATE_AI_MINUTES: 10,
+            CONF_PLATE_AI_HINT: " The strip in front is the printer's. ",
+        },
     )
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert setup.options[CONF_PLATE_SENSORS] == {"2": "sensor.beta_plate"}
     assert setup.options[CONF_PLATE_EMPTY_STATE] == "empty" and setup.options[CONF_PLATE_EMPTY_MINUTES] == 5
+    assert setup.options[CONF_PLATE_AI] == "ai_task.looker" and setup.options[CONF_PLATE_AI_MINUTES] == 10
+    assert setup.options[CONF_PLATE_AI_HINT] == "The strip in front is the printer's."
+    # The AI brings its entities, for every printer.
+    assert hass.states.get("sensor.beta_p1s_plate") is not None
+    assert hass.states.get("sensor.beta_p1s_plate_type") is not None
+    assert hass.states.get("button.beta_p1s_check_plate") is not None
 
     # "What to show" keeps the sensors.
     result = await hass.config_entries.options.async_init(setup.entry_id)
@@ -311,7 +328,8 @@ async def test_options_plate_sensor(hass: HomeAssistant, setup, bambuddy) -> Non
     result = await hass.config_entries.options.async_init(setup.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "plate"})
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_PLATE_EMPTY_STATE: "empty", CONF_PLATE_EMPTY_MINUTES: 5}
+        result["flow_id"], {CONF_PLATE_EMPTY_STATE: "empty", CONF_PLATE_EMPTY_MINUTES: 5, CONF_PLATE_AI_MINUTES: 10}
     )
     await hass.async_block_till_done()
     assert setup.options[CONF_PLATE_SENSORS] == {}
+    assert setup.options[CONF_PLATE_AI] is None and setup.options[CONF_PLATE_AI_HINT] is None

@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 from homeassistant.components.diagnostics import REDACTED
 from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -16,6 +16,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.bambu_buddy.api import BambuPermissionError
 from custom_components.bambu_buddy.const import (
+    CONF_PLATE_AI,
+    CONF_PLATE_AI_HINT,
+    CONF_PLATE_AI_MINUTES,
     CONF_PLATE_EMPTY_MINUTES,
     CONF_PLATE_EMPTY_STATE,
     CONF_PLATE_SENSORS,
@@ -118,6 +121,100 @@ async def test_plate_sensor_clears_the_plate(hass: HomeAssistant, entry, bambudd
     freezer.tick(timedelta(minutes=5))
     await refresh(hass, entry)
     assert bambuddy.commands == [("clear_plate", (2,))]
+
+
+class Looker:
+    """Stands in for an AI task: answers what the test sets, and keeps what it was asked."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.answer: dict | None = {
+            "plate": "occupied",
+            "plate_type": "build_plate",
+            "confidence": 97,
+            "note": "a part",
+        }
+        self.asked: list[dict] = []
+        hass.services.async_register("ai_task", "generate_data", self._answer, supports_response=SupportsResponse.ONLY)
+
+    async def _answer(self, call: ServiceCall) -> dict:
+        self.asked.append(dict(call.data))
+        return {"conversation_id": "x", "data": self.answer}
+
+
+@pytest.fixture
+async def looking(hass: HomeAssistant, entry, freezer, monkeypatch) -> Looker:
+    monkeypatch.setattr("custom_components.bambu_buddy.coordinator.PLATE_LIGHT_SETTLE", 0)
+    looker = Looker(hass)
+    hass.config_entries.async_update_entry(
+        entry,
+        options={CONF_PLATE_AI: "ai_task.looker", CONF_PLATE_AI_MINUTES: 5, CONF_PLATE_AI_HINT: "Mind the strip."},
+    )
+    freezer.move_to(RECORDED_AT)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return looker
+
+
+async def look(hass: HomeAssistant, entry, freezer) -> None:
+    freezer.tick(timedelta(minutes=5))
+    await refresh(hass, entry)
+    await hass.async_block_till_done()
+
+
+async def test_ai_looks_and_clears_the_plate(hass: HomeAssistant, entry, bambuddy, freezer, looking) -> None:
+    assert hass.states.get("sensor.beta_p1s_print_status").state == "finished"
+    await look(hass, entry, freezer)
+    # Asked about Beta's camera picture, with the owner's hint; the light was on for the look.
+    asked = [call for call in looking.asked if "beta_p1s" in call["attachments"][0]["media_content_id"]]
+    assert asked[-1]["attachments"] == [
+        {"media_content_id": "media-source://camera/camera.beta_p1s_camera", "media_content_type": "image/jpeg"}
+    ]
+    assert asked[-1]["entity_id"] == "ai_task.looker" and asked[-1]["instructions"].endswith("Mind the strip.")
+    assert ("set_chamber_light", (2, True)) in bambuddy.commands
+    assert ("set_chamber_light", (2, False)) in bambuddy.commands
+    plate = hass.states.get("sensor.beta_p1s_plate")
+    assert plate.state == "occupied" and plate.attributes["confidence"] == 97 and plate.attributes["note"] == "a part"
+    assert hass.states.get("sensor.beta_p1s_plate_type").state == "build_plate"
+
+    looking.answer = {"plate": "empty", "plate_type": "build_plate", "confidence": 96, "note": "nothing"}
+    await look(hass, entry, freezer)
+    # One empty look is not enough.
+    assert hass.states.get("sensor.beta_p1s_plate").state == "empty"
+    assert hass.states.get("sensor.beta_p1s_print_status").state == "finished"
+    assert not [command for command in bambuddy.commands if command[0] == "clear_plate"]
+
+    await look(hass, entry, freezer)
+    assert [command for command in bambuddy.commands if command[0] == "clear_plate"] == [("clear_plate", (2,))]
+    assert hass.states.get("sensor.beta_p1s_print_status").state == "idle"
+
+    # Idle: nobody looks any more.
+    count = len(looking.asked)
+    await look(hass, entry, freezer)
+    assert len(looking.asked) == count
+
+
+async def test_ai_in_doubt_leaves_the_plate(hass: HomeAssistant, entry, bambuddy, freezer, looking) -> None:
+    looking.answer = {"plate": "empty", "plate_type": "build_plate", "confidence": 55}
+    for _ in range(4):
+        await look(hass, entry, freezer)
+    looking.answer = None
+    await look(hass, entry, freezer)
+    assert hass.states.get("sensor.beta_p1s_print_status").state == "finished"
+    assert not [command for command in bambuddy.commands if command[0] == "clear_plate"]
+
+
+async def test_check_plate_button(hass: HomeAssistant, entry, bambuddy, freezer, looking) -> None:
+    looking.answer = {"plate": "empty", "plate_type": "laser_platform", "confidence": 99, "note": "grid"}
+    # Alpha is printing: a look tells what is mounted, and clears nothing.
+    await call(hass, "button", "press", "button.alpha_h2c_check_plate")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.alpha_h2c_plate_type").state == "laser_platform"
+    assert not [command for command in bambuddy.commands if command[0] == "clear_plate"]
+
+    looking.answer = None
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, "button", "press", "button.alpha_h2c_check_plate")
+    assert error.value.translation_key == "no_plate_view"
 
 
 async def test_plate_cleared_not_during_a_print(hass: HomeAssistant, setup, bambuddy) -> None:

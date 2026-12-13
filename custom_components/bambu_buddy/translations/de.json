@@ -137,7 +137,7 @@
         "menu_options": {
           "printers": "Drucker wählen",
           "scope": "Umfang",
-          "plate": "Sensor für die leere Platte"
+          "plate": "Leere Platte: KI und Sensoren"
         }
       },
       "printers": {
@@ -148,13 +148,17 @@
         }
       },
       "plate": {
-        "title": "Sensor für die leere Platte",
-        "description": "Freiwillig. Wähle je Drucker einen Sensor, der sieht, ob die Platte leer ist: zum Beispiel eine Zustandserkennung aus Frigate oder einen Helfer, den eine KI mit dem Kamerabild füttert. Nach einem Druck gilt die Platte als abgeräumt, sobald der Sensor zuerst den Druck gesehen und danach für die eingestellte Zeit den leeren Zustand gemeldet hat. Das wirkt wie „Platte frei“, Bambuddys Warteschlange darf also den nächsten Druck starten. Bleibt ein Drucker leer, wird er weiter von Hand gemeldet.",
+        "title": "Leere Platte: KI und Sensoren",
+        "description": "Freiwillig. Nach einem Druck kann die Platte von selbst als abgeräumt gemeldet werden.\n\nMit einer KI: Wähle eine KI-Aufgabe (Claude, OpenAI, Google oder ein lokales Modell mit Bildeingang). Nach dem Druckende bekommt sie das Kamerabild, danach im Abstand unten, solange die Platte wartet. Gefragt wird nur neu, wenn sich das Bild geändert hat. Zwei Blicke hintereinander mit leerer Platte gelten wie „Platte frei“. Ist das Licht aus, geht es für den Blick kurz an. Dazu kommen die Sensoren „Platte“ und „Plattentyp“ und der Knopf „Platte prüfen“.\n\nMit einem Sensor: Wähle stattdessen je Drucker einen Sensor, der weiß, ob die Platte leer ist, zum Beispiel eine Zustandserkennung aus Frigate. Ein Drucker mit Sensor wird der KI nicht gezeigt.\n\nIn beiden Fällen erfährt es Bambuddy, dessen Warteschlange darf also den nächsten Druck starten.",
         "data": {
-          "plate_empty_state": "Zustand, der leer bedeutet",
-          "plate_empty_minutes": "Leer seit mindestens"
+          "plate_ai_task": "KI-Aufgabe, die das Kamerabild ansieht",
+          "plate_ai_minutes": "Nachsehen alle",
+          "plate_ai_hint": "Was die KI wissen soll",
+          "plate_empty_state": "Sensoren: Zustand, der leer bedeutet",
+          "plate_empty_minutes": "Sensoren: leer seit mindestens"
         },
         "data_description": {
+          "plate_ai_hint": "Freiwillig, zum Beispiel: „Der weiße Streifen an der Vorderkante gehört zum Drucker.“",
           "plate_empty_state": "Der Zustand des Sensors bei leerer Platte, zum Beispiel „empty“ bei einer Erkennung oder „off“ bei einem Binärsensor, der an ist, solange etwas auf der Platte liegt."
         }
       }
@@ -465,6 +469,24 @@
           "due_soon": "Bald fällig",
           "overdue": "Überfällig"
         }
+      },
+      "plate": {
+        "name": "Platte",
+        "state": {
+          "empty": "Leer",
+          "occupied": "Belegt",
+          "unclear": "Unklar"
+        }
+      },
+      "plate_type": {
+        "name": "Plattentyp",
+        "state": {
+          "build_plate": "Druckplatte",
+          "laser_platform": "Laserplattform",
+          "cutting_mat": "Schneidematte",
+          "none": "Keine Platte",
+          "unclear": "Unklar"
+        }
       }
     },
     "binary_sensor": {
@@ -517,6 +539,9 @@
       },
       "stop_drying": {
         "name": "Trocknen stoppen"
+      },
+      "check_plate": {
+        "name": "Platte prüfen"
       }
     },
     "light": {
@@ -691,6 +716,9 @@
     },
     "which_model": {
       "message": "Nenn eine MakerWorld-Adresse oder eine Modellnummer."
+    },
+    "no_plate_view": {
+      "message": "Die Platte ließ sich nicht ansehen: kein Kamerabild oder keine Antwort der KI."
     }
   },
   "issues": {

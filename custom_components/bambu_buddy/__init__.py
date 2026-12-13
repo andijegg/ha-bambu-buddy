@@ -77,6 +77,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BambuConfigEntry) -> boo
     await hass.async_add_executor_job(coordinator.hms_texts.load)
     await coordinator.async_config_entry_first_refresh()
     await coordinator.server.async_config_entry_first_refresh()
+    await coordinator.async_remember_ams()
     entry.runtime_data = coordinator
 
     _async_register_devices(hass, entry, coordinator)
@@ -117,6 +118,12 @@ def _async_register_devices(hass: HomeAssistant, entry: BambuConfigEntry, coordi
         coordinator.devices[key] = (printer_id, None)
         for unit in data.state.ams:
             ams_key = coordinator.ams_key(printer_id, unit.id)
+            # The unit was once set up before it said its serial: that device is the same unit.
+            fallback_key = coordinator.ams_fallback_key(printer_id, unit.id)
+            if ams_key != fallback_key:
+                for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+                    if (DOMAIN, fallback_key) in device.identifiers:
+                        devices.async_remove_device(device.id)
             devices.async_get_or_create(
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, ams_key)},

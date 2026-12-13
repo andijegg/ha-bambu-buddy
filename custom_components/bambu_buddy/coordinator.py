@@ -12,6 +12,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_call_later
@@ -39,31 +40,40 @@ from .api import (
     Statistics,
 )
 from .api.live import PRINTER_MESSAGES, listen
-from .api.plate import PlateWatch
+from .api.plate import PlateLooks, PlateView, PlateWatch
 from .api.state import ACTIVE_STATES
 from .const import (
     COMMAND_SETTLE,
     CONF_AUTO_ACKNOWLEDGE,
+    CONF_CAMERA,
     CONF_MAINTENANCE,
+    CONF_PLATE_AI,
+    CONF_PLATE_AI_HINT,
+    CONF_PLATE_AI_MINUTES,
     CONF_PLATE_EMPTY_MINUTES,
     CONF_PLATE_EMPTY_STATE,
     CONF_PLATE_SENSORS,
     CONF_QUEUE,
     CONF_STATISTICS,
     DEFAULT_AUTO_ACKNOWLEDGE,
+    DEFAULT_PLATE_AI_MINUTES,
     DEFAULT_PLATE_EMPTY_MINUTES,
     DEFAULT_PLATE_EMPTY_STATE,
     DOMAIN,
     EVENT_BAMBU,
     LIVE_BACKOFF_FIRST,
     LIVE_BACKOFF_MAX,
+    PERMISSION_CAMERA,
     PERMISSION_CLOUD,
+    PERMISSION_CONTROL,
+    PLATE_LIGHT_SETTLE,
     POLL_ALONE,
     POLL_LIVE,
     POLL_SERVER,
     POLL_VERDICT,
 )
 from .hms import HmsTexts
+from .plate_ai import async_ask, same_picture, signature
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -146,11 +156,26 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
             for printer_id, entity_id in (entry.options.get(CONF_PLATE_SENSORS) or {}).items()
             if int(printer_id) in self.printers and entity_id
         }
+        # A model that looks at the camera picture, for the printers without a sensor of their own.
+        self.plate_ai: str | None = entry.options.get(CONF_PLATE_AI) or None
+        if not entry.options.get(CONF_CAMERA, True):
+            self.plate_ai = None
+        self._plate_hint: str | None = entry.options.get(CONF_PLATE_AI_HINT) or None
+        interval = timedelta(minutes=entry.options.get(CONF_PLATE_AI_MINUTES, DEFAULT_PLATE_AI_MINUTES))
+        self._plate_looks = {
+            printer.id: PlateLooks(interval) for printer in printers if printer.id not in self._plate_watches
+        }
+        # What the last look found, per printer; the picture it was asked about, small.
+        self.plate_views: dict[int, PlateView] = {}
+        self._plate_pictures: dict[int, bytes] = {}
+        self._plate_looking: set[int] = set()
         # Printers whose print log was read for their present rest.
         self._log_read: set[int] = set()
         self._verdict_timer: CALLBACK_TYPE | None = None
         self._event_listeners: list[Callable[[int, PrintEvent], None]] = []
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        # "printer id:unit id" -> the serial the AMS unit reported.
+        self._ams_serials: dict[str, str] = {}
         self.live_connected = False
         self.hms_texts = HmsTexts()
         self._camera_token: str | None = None
@@ -174,7 +199,23 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         unit = next((u for u in data.state.ams if u.id == ams_id), None) if data else None
         if unit is not None and unit.serial and unit.serial != "N/A":
             return unit.serial
+        # A unit that does not say its serial just now keeps the one it said before:
+        # otherwise it would show up as a second device.
+        return self._ams_serials.get(f"{printer_id}:{ams_id}") or self.ams_fallback_key(printer_id, ams_id)
+
+    def ams_fallback_key(self, printer_id: int, ams_id: int) -> str:
         return f"{self.device_key(printer_id)}_ams_{ams_id}"
+
+    async def async_remember_ams(self) -> None:
+        """Keeps the serials the units report, for the times they do not."""
+        seen = dict(self._ams_serials)
+        for printer_id, data in (self.data or {}).items():
+            for unit in data.state.ams:
+                if unit.serial and unit.serial != "N/A":
+                    seen[f"{printer_id}:{unit.id}"] = unit.serial
+        if seen != self._ams_serials:
+            self._ams_serials = seen
+            await self._async_save_acknowledged()
 
     def hms_errors(self, printer_id: int) -> list[dict[str, Any]]:
         """The printer's messages with their text in Home Assistant's language."""
@@ -204,6 +245,7 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
 
     async def async_restore(self) -> None:
         stored = await self._store.async_load() or {}
+        self._ams_serials = {str(key): str(serial) for key, serial in (stored.get("ams") or {}).items()}
         for printer_id, key in (stored.get("acknowledged") or {}).items():
             tracker = self._trackers.get(int(printer_id))
             if tracker is not None:
@@ -230,6 +272,76 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                 _LOGGER.warning("Bambuddy did not take the cleared plate of printer %s: %s", printer_id, err)
         await self.async_acknowledge(printer_id)
 
+    def plate_camera(self, printer_id: int) -> str | None:
+        """The entity id of the printer's camera here, for the model to look through."""
+        unique_id = f"{self.device_key(printer_id)}_camera"
+        return er.async_get(self.hass).async_get_entity_id("camera", DOMAIN, unique_id)
+
+    async def async_check_plate(self, printer_id: int) -> PlateView | None:
+        """Looks at the plate now. While the plate waits, enough empty looks clear it."""
+        if self.plate_ai is None or printer_id in self._plate_looking:
+            return self.plate_views.get(printer_id)
+        self._plate_looking.add(printer_id)
+        try:
+            view = await self._async_look_at_plate(printer_id)
+        finally:
+            self._plate_looking.discard(printer_id)
+        if view is not None:
+            self.plate_views[printer_id] = view
+            self.async_update_listeners()
+        looks = self._plate_looks.get(printer_id)
+        data = (self.data or {}).get(printer_id)
+        waiting = data is not None and data.snapshot.status in (
+            PrintStatus.FINISHED,
+            PrintStatus.FAILED,
+            PrintStatus.CANCELLED,
+        )
+        if looks is not None and waiting and looks.result(view):
+            await self._async_plate_seen_empty(printer_id, self.plate_ai)
+        return view
+
+    async def _async_look_at_plate(self, printer_id: int) -> PlateView | None:
+        camera = self.plate_camera(printer_id)
+        data = (self.data or {}).get(printer_id)
+        if camera is None or data is None or not data.state.connected or not self.allowed(PERMISSION_CAMERA):
+            return None
+        # In the dark there is nothing to see: the light goes on for the look.
+        lit = data.state.chamber_light is False and self.allowed(PERMISSION_CONTROL)
+        try:
+            if lit:
+                await self.client.set_chamber_light(printer_id, True)
+                await asyncio.sleep(PLATE_LIGHT_SETTLE)
+            # Nothing moved since the last look: the model would say the same.
+            small = None
+            try:
+                token = await self.async_camera_token()
+                picture = await self.client.camera_snapshot(printer_id, token)
+                small = await self.hass.async_add_executor_job(signature, picture) if picture else None
+            except BambuError as err:
+                _LOGGER.debug("No camera picture of printer %s: %s", printer_id, err)
+            known = self.plate_views.get(printer_id)
+            if known is not None and same_picture(small, self._plate_pictures.get(printer_id)):
+                return known
+            view = await async_ask(self.hass, self.plate_ai or "", camera, self._plate_hint)
+            if view is not None and small is not None:
+                self._plate_pictures[printer_id] = small
+            if view is not None:
+                _LOGGER.info(
+                    "Plate of printer %s: %s, %s, %s%% (%s)",
+                    printer_id,
+                    view.plate,
+                    view.plate_type,
+                    view.confidence,
+                    view.note,
+                )
+            return view
+        finally:
+            if lit:
+                try:
+                    await self.client.set_chamber_light(printer_id, False)
+                except BambuError as err:
+                    _LOGGER.debug("Light of printer %s stays on: %s", printer_id, err)
+
     async def _async_save_acknowledged(self) -> None:
         await self._store.async_save(
             {
@@ -237,7 +349,8 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                     str(pid): tracker.acknowledged_key
                     for pid, tracker in self._trackers.items()
                     if tracker.acknowledged_key
-                }
+                },
+                "ams": self._ams_serials,
             }
         )
 
@@ -308,8 +421,20 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                 sensor = self.hass.states.get(watch[0])
                 waiting = snapshot.status in (PrintStatus.FINISHED, PrintStatus.FAILED, PrintStatus.CANCELLED)
                 if watch[1].update(waiting, sensor.state if sensor else None, now):
-                    self.config_entry.async_create_background_task(
+                    self.config_entry.async_create_task(
                         self.hass, self._async_plate_seen_empty(printer_id, watch[0]), "bambu_buddy plate seen empty"
+                    )
+
+            looks = self._plate_looks.get(printer_id) if self.plate_ai else None
+            if looks is not None:
+                waiting = state.connected and snapshot.status in (
+                    PrintStatus.FINISHED,
+                    PrintStatus.FAILED,
+                    PrintStatus.CANCELLED,
+                )
+                if looks.due(waiting, now) and printer_id not in self._plate_looking:
+                    self.config_entry.async_create_task(
+                        self.hass, self.async_check_plate(printer_id), "bambu_buddy plate look"
                     )
 
             previous = (self.data or {}).get(printer_id)
