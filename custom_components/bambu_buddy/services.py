@@ -16,6 +16,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 from .coordinator import BambuCoordinator
+from .plate_examples import LABELS
 
 _DEVICE = {vol.Required(ATTR_DEVICE_ID): cv.string}
 _ENTITY = {vol.Required(ATTR_ENTITY_ID): cv.entity_id}
@@ -192,7 +193,24 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 raise _error("which_model")
         return await coordinator.async_command(client.makerworld_import(model_id, profile_id))
 
+    async def learn_plate(call: ServiceCall) -> None:
+        coordinator, printer_id = _printer(hass, call)
+        if not await coordinator.async_learn_plate(printer_id, call.data["shows"]):
+            raise _error("no_plate_picture")
+
+    async def forget_plate(call: ServiceCall) -> ServiceResponse:
+        coordinator, printer_id = _printer(hass, call)
+        return {"removed": await coordinator.async_forget_plate(printer_id, call.data.get("shows"))}
+
     register = hass.services.async_register
+    register(DOMAIN, "learn_plate", learn_plate, vol.Schema({**_DEVICE, vol.Required("shows"): vol.In(list(LABELS))}))
+    register(
+        DOMAIN,
+        "forget_plate",
+        forget_plate,
+        vol.Schema({**_DEVICE, vol.Optional("shows"): vol.In(list(LABELS))}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     register(DOMAIN, "load_filament", load_filament, vol.Schema(_ENTITY))
     register(DOMAIN, "unload_filament", unload_filament, vol.Schema(_DEVICE))
     register(DOMAIN, "refresh_rfid", refresh_rfid, vol.Schema(_ENTITY))

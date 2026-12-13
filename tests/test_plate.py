@@ -118,3 +118,34 @@ def test_a_new_rest_starts_the_count_again() -> None:
     looks.due(False, minutes(1))
     looks.due(True, minutes(2))
     assert looks.result(view("empty")) is False
+
+
+def test_with_a_room_sensor_a_look_waits_for_a_visit() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.bambu_buddy.api.plate import PlateLooks, PlateView
+
+    start = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    looks = PlateLooks(timedelta(minutes=5), by_presence=True)
+    at = lambda seconds: start + timedelta(seconds=seconds)  # noqa: E731
+    empty = PlateView("empty", "build_plate", 90, "", start)
+    # The print ends: nobody came yet, and who left before the end does not count.
+    assert not looks.due(True, at(0), False, at(-600))
+    assert not looks.due(True, at(900), False, at(-600))
+    # Somebody is there: not while they are. They leave: not at once, then one look.
+    assert not looks.due(True, at(1000), True, at(-600))
+    assert not looks.due(True, at(1070), False, at(1060))
+    assert looks.due(True, at(1110), False, at(1060))
+    assert not looks.due(True, at(1115), False, at(1060))
+    # Found empty: a second look soon confirms it, then the plate is clear.
+    assert not looks.result(empty)
+    assert looks.due(True, at(1140), False, at(1060))
+    assert looks.result(empty)
+    # Found occupied: nothing more until the next visit.
+    assert not looks.due(True, at(5000), False, at(1060))
+    assert looks.due(True, at(6100), False, at(6000))
+    assert not looks.result(PlateView("occupied", "build_plate", 95, "", start))
+    assert not looks.due(True, at(9000), False, at(6000))
+    # A new print: the count starts over.
+    assert not looks.due(False, at(9100), False, at(6000))
+    assert not looks.due(True, at(9200), False, at(6000))

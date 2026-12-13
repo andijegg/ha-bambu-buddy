@@ -107,6 +107,19 @@ then the empty state without a break for the set time. A printer with a sensor i
 For automations: the event entity "Print" per printer (started, paused, resumed, finished, cancelled, failed), and
 the same as `bambu_buddy_event` on the event bus.
 
+
+**Teaching it.** The AI judges better when it has seen this printer's own bed. The action `bambu_buddy.learn_plate`
+keeps the camera's present picture as a reference: pick the printer and what the picture shows (empty bed, occupied
+bed, laser platform, cutting mat, rotary attachment, bare heat bed). One picture per printer and kind; every look
+then sends the references along and tells the model which is which. `bambu_buddy.forget_plate` removes them.
+Pictures that hold for every printer can be put by hand into `config/bambu_buddy/plate_examples/all/`, named after
+what they show (`laser_platform.jpg`, `cutting_mat_2.jpg`).
+
+**Only after a visit.** Somebody has to come and take the print off. Pick sensors that know whether somebody is
+in the printers' room (a camera's person detection, a presence sensor) and the AI is asked only once somebody was
+there after the print ended and has left again, and only about the printer that has finished. If somebody is in
+the room when the print ends, it waits until they have gone.
+
 ## Actions
 
 `bambu_buddy.load_filament`, `unload_filament`, `refresh_rfid`, `start_drying`, `stop_drying`, `get_print_objects`,

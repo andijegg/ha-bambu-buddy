@@ -154,11 +154,13 @@
           "plate_ai_task": "AI task that looks at the camera picture",
           "plate_ai_minutes": "Look every",
           "plate_ai_hint": "What the AI should know",
+          "plate_presence": "Only look after somebody was in the room",
           "plate_empty_state": "Sensors: state that means empty",
           "plate_empty_minutes": "Sensors: empty for at least"
         },
         "data_description": {
           "plate_ai_hint": "Optional, for example: \"The white strip at the front edge is part of the printer.\"",
+          "plate_presence": "Optional: sensors that tell whether somebody is in the printers' room, for example a camera's person detection and a presence sensor. The AI is then only asked once somebody was there after the print ended and has left again, and only about the printer that has finished. Without sensors it looks at the interval above.",
           "plate_empty_state": "The sensor's state when the plate is empty, for example \"empty\" for a classifier, or \"off\" for a binary sensor that is on while something lies on the plate."
         }
       }
@@ -186,6 +188,16 @@
         "all": "All axes",
         "xy": "X and Y",
         "z": "Z"
+      }
+    },
+    "plate_shows": {
+      "options": {
+        "empty": "Empty bed",
+        "occupied": "Occupied bed",
+        "laser_platform": "Laser platform",
+        "cutting_mat": "Cutting mat",
+        "rotary": "Rotary attachment",
+        "none": "No plate, bare heat bed"
       }
     }
   },
@@ -484,6 +496,7 @@
           "build_plate": "Build plate",
           "laser_platform": "Laser platform",
           "cutting_mat": "Cutting mat",
+          "rotary": "Rotary attachment",
           "none": "No plate",
           "unclear": "Unclear"
         }
@@ -719,6 +732,9 @@
     },
     "no_plate_view": {
       "message": "The plate could not be looked at: no camera picture, or no answer from the AI."
+    },
+    "no_plate_picture": {
+      "message": "There is no camera picture of this printer right now."
     }
   },
   "issues": {
@@ -971,6 +987,34 @@
         "device_id": {
           "name": "Bambuddy",
           "description": "Bambuddy"
+        }
+      }
+    },
+    "learn_plate": {
+      "name": "Learn the plate",
+      "description": "Keeps the camera's present picture as an example for the AI: this is what the bed of this printer looks like. One picture per printer and kind; a new one replaces the old.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "The printer."
+        },
+        "shows": {
+          "name": "What the picture shows",
+          "description": "What is on the bed right now."
+        }
+      }
+    },
+    "forget_plate": {
+      "name": "Forget plate examples",
+      "description": "Removes example pictures of a printer.",
+      "fields": {
+        "device_id": {
+          "name": "Printer",
+          "description": "The printer."
+        },
+        "shows": {
+          "name": "Which",
+          "description": "Only the example of this kind. Without it, all of this printer's examples."
         }
       }
     }

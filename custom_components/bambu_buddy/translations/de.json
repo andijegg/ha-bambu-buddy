@@ -154,11 +154,13 @@
           "plate_ai_task": "KI-Aufgabe, die das Kamerabild ansieht",
           "plate_ai_minutes": "Nachsehen alle",
           "plate_ai_hint": "Was die KI wissen soll",
+          "plate_presence": "Erst nachsehen, wenn jemand im Raum war",
           "plate_empty_state": "Sensoren: Zustand, der leer bedeutet",
           "plate_empty_minutes": "Sensoren: leer seit mindestens"
         },
         "data_description": {
           "plate_ai_hint": "Freiwillig, zum Beispiel: „Der weiße Streifen an der Vorderkante gehört zum Drucker.“",
+          "plate_presence": "Optional: Sensoren, die wissen, ob jemand im Raum der Drucker ist, zum Beispiel die Personenerkennung einer Kamera und ein Präsenzmelder. Die KI wird dann erst gefragt, wenn nach dem Druckende jemand da war und wieder gegangen ist, und nur zu dem Drucker, der fertig ist. Ohne Sensoren sieht sie im Abstand oben nach.",
           "plate_empty_state": "Der Zustand des Sensors bei leerer Platte, zum Beispiel „empty“ bei einer Erkennung oder „off“ bei einem Binärsensor, der an ist, solange etwas auf der Platte liegt."
         }
       }
@@ -186,6 +188,16 @@
         "all": "Alle Achsen",
         "xy": "X und Y",
         "z": "Z"
+      }
+    },
+    "plate_shows": {
+      "options": {
+        "empty": "Leere Platte",
+        "occupied": "Belegte Platte",
+        "laser_platform": "Laserplattform",
+        "cutting_mat": "Schneidematte",
+        "rotary": "Rotationsaufsatz",
+        "none": "Keine Platte, blankes Heizbett"
       }
     }
   },
@@ -484,6 +496,7 @@
           "build_plate": "Druckplatte",
           "laser_platform": "Laserplattform",
           "cutting_mat": "Schneidematte",
+          "rotary": "Rotationsaufsatz",
           "none": "Keine Platte",
           "unclear": "Unklar"
         }
@@ -719,6 +732,9 @@
     },
     "no_plate_view": {
       "message": "Die Platte ließ sich nicht ansehen: kein Kamerabild oder keine Antwort der KI."
+    },
+    "no_plate_picture": {
+      "message": "Von diesem Drucker gibt es gerade kein Kamerabild."
     }
   },
   "issues": {
@@ -971,6 +987,34 @@
         "device_id": {
           "name": "Bambuddy",
           "description": "Bambuddy"
+        }
+      }
+    },
+    "learn_plate": {
+      "name": "Platte einlernen",
+      "description": "Merkt sich das jetzige Kamerabild als Beispiel für die KI: So sieht das Bett dieses Druckers aus. Ein Bild je Drucker und Art, ein neues ersetzt das alte.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Der Drucker."
+        },
+        "shows": {
+          "name": "Was das Bild zeigt",
+          "description": "Was gerade auf dem Bett ist."
+        }
+      }
+    },
+    "forget_plate": {
+      "name": "Plattenbeispiele vergessen",
+      "description": "Löscht Beispielbilder eines Druckers.",
+      "fields": {
+        "device_id": {
+          "name": "Drucker",
+          "description": "Der Drucker."
+        },
+        "shows": {
+          "name": "Welches",
+          "description": "Nur das Beispiel dieser Art. Ohne Angabe alle Beispiele dieses Druckers."
         }
       }
     }

@@ -167,3 +167,20 @@ makerworld_import:
           min: 1
           mode: box
     device_id: *optional_device
+learn_plate:
+  fields:
+    device_id: *printer
+    shows:
+      required: true
+      selector:
+        select:
+          translation_key: plate_shows
+          options: ["empty", "occupied", "laser_platform", "cutting_mat", "rotary", "none"]
+forget_plate:
+  fields:
+    device_id: *printer
+    shows:
+      selector:
+        select:
+          translation_key: plate_shows
+          options: ["empty", "occupied", "laser_platform", "cutting_mat", "rotary", "none"]

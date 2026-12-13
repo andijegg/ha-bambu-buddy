@@ -60,7 +60,7 @@ class PlateWatch:
 
 
 PLATE_STATES = ("empty", "occupied", "unclear")
-PLATE_TYPES = ("build_plate", "laser_platform", "cutting_mat", "none", "unclear")
+PLATE_TYPES = ("build_plate", "laser_platform", "cutting_mat", "rotary", "none", "unclear")
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,20 +97,56 @@ class PlateLooks:
     A look is due when the print has ended, then at each interval while the
     plate still waits. The plate counts as cleared after `needed` looks in a
     row that found it empty with at least `min_confidence`.
+
+    With `by_presence` nobody is asked for nothing: somebody has to come and
+    take the print off. A look is then due only once somebody was in the room
+    after the print ended and has left again for `away`; one visit, one look,
+    and a second one shortly after to confirm a plate found empty.
     """
 
-    def __init__(self, interval: timedelta, needed: int = 2, min_confidence: int = 70) -> None:
+    def __init__(
+        self,
+        interval: timedelta,
+        needed: int = 2,
+        min_confidence: int = 70,
+        by_presence: bool = False,
+        away: timedelta = timedelta(seconds=45),
+        confirm: timedelta = timedelta(seconds=20),
+    ) -> None:
+        self._by_presence = by_presence
+        self._away = away
+        self._confirm = confirm
+        self._since: datetime | None = None
         self._interval = interval
         self._needed = needed
         self._min_confidence = min_confidence
         self._last: datetime | None = None
         self._empties = 0
 
-    def due(self, waiting: bool, now: datetime) -> bool:
-        """True when a look should start now; the caller then starts one."""
+    def due(self, waiting: bool, now: datetime, present: bool = False, left: datetime | None = None) -> bool:
+        """True when a look should start now; the caller then starts one.
+
+        `present`: somebody is in the room now. `left`: when the room was last left.
+        Both only count with `by_presence`.
+        """
         if not waiting:
             self._last = None
+            self._since = None
             self._empties = 0
+            return False
+        if self._by_presence:
+            if self._since is None:
+                self._since = now
+            if present:
+                return False
+            if left is not None and left > (self._last or self._since):
+                if now - left < self._away:
+                    return False
+                self._last = now
+                return True
+            if self._empties and self._last is not None and now - self._last >= self._confirm:
+                self._last = now
+                return True
             return False
         if self._last is not None and now - self._last < self._interval:
             return False

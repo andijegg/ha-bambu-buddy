@@ -193,6 +193,71 @@ async def test_ai_looks_and_clears_the_plate(hass: HomeAssistant, entry, bambudd
     assert len(looking.asked) == count
 
 
+async def test_the_ai_learns_from_saved_pictures(hass: HomeAssistant, entry, bambuddy, freezer, looking) -> None:
+    from pathlib import Path
+
+    from homeassistant.components import media_source
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "media_source", {})
+    beta = device_id(hass, "sensor.beta_p1s_print_status")
+    with pytest.raises(ServiceValidationError):
+        await call(hass, DOMAIN, "learn_plate", device_id="nothing", shows="empty")
+    await call(hass, DOMAIN, "learn_plate", device_id=beta, shows="empty")
+    saved = list(Path(hass.config.path("bambu_buddy", "plate_examples")).glob("*/empty.jpg"))
+    assert len(saved) == 1 and saved[0].read_bytes()
+    try:
+        await look(hass, entry, freezer)
+        asked = [c for c in looking.asked if "beta_p1s" in c["attachments"][-1]["media_content_id"]][-1]
+        # The reference goes first, the present picture last, and the model is told which is which.
+        reference = asked["attachments"][0]["media_content_id"]
+        assert reference == f"media-source://bambu_buddy/{saved[0].parent.name}/empty.jpg"
+        assert len(asked["attachments"]) == 2 and "Picture 1: an empty bed" in asked["instructions"]
+        assert asked["instructions"].endswith("Mind the strip.")
+        # An AI task can read the reference as a file.
+        assert (await media_source.async_resolve_media(hass, reference, None)).path == saved[0]
+        gone = await hass.services.async_call(
+            DOMAIN, "forget_plate", {"device_id": beta}, blocking=True, return_response=True
+        )
+        assert gone == {"removed": 1} and not saved[0].exists()
+    finally:
+        for path in saved:
+            path.unlink(missing_ok=True)
+
+
+async def test_with_a_room_sensor_the_ai_waits_for_a_visit(
+    hass: HomeAssistant, entry, bambuddy, freezer, monkeypatch
+) -> None:
+    from custom_components.bambu_buddy.const import CONF_PLATE_PRESENCE
+
+    monkeypatch.setattr("custom_components.bambu_buddy.coordinator.PLATE_LIGHT_SETTLE", 0)
+
+    looker = Looker(hass)
+    looker.answer = {"plate": "empty", "plate_type": "build_plate", "confidence": 95, "note": ""}
+    hass.states.async_set("binary_sensor.room_person", "off")
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_PLATE_AI: "ai_task.looker", CONF_PLATE_PRESENCE: ["binary_sensor.room_person"]}
+    )
+    freezer.move_to(RECORDED_AT)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    looker.asked.clear()
+    # The print has ended, nobody came: nobody is asked, however long it takes.
+    for _ in range(3):
+        await look(hass, entry, freezer)
+    assert looker.asked == []
+    # Somebody comes: still nothing. They leave: one look, a second to confirm, and the plate is clear.
+    hass.states.async_set("binary_sensor.room_person", "on")
+    await look(hass, entry, freezer)
+    assert looker.asked == []
+    hass.states.async_set("binary_sensor.room_person", "off")
+    await look(hass, entry, freezer)
+    assert len(looker.asked) == 1 and "beta_p1s" in looker.asked[0]["attachments"][-1]["media_content_id"]
+    await look(hass, entry, freezer)
+    assert len(looker.asked) == 2
+    assert ("clear_plate", (2,)) in bambuddy.commands
+
+
 async def test_ai_in_doubt_leaves_the_plate(hass: HomeAssistant, entry, bambuddy, freezer, looking) -> None:
     looking.answer = {"plate": "empty", "plate_type": "build_plate", "confidence": 55}
     for _ in range(4):
