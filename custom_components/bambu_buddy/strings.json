@@ -154,13 +154,15 @@
           "plate_ai_task": "AI task that looks at the camera picture",
           "plate_ai_minutes": "Look every",
           "plate_ai_hint": "What the AI should know",
-          "plate_presence": "Only look after somebody was in the room",
+          "plate_person": "Only look after a camera saw somebody come and go",
+          "plate_presence": "Stand-in if the camera saw nobody",
           "plate_empty_state": "Sensors: state that means empty",
           "plate_empty_minutes": "Sensors: empty for at least"
         },
         "data_description": {
           "plate_ai_hint": "Optional, for example: \"The white strip at the front edge is part of the printer.\"",
-          "plate_presence": "Optional: sensors that tell whether somebody is in the printers' room, for example a camera's person detection and a presence sensor. The AI is then only asked once somebody was there after the print ended and has left again, and only about the printer that has finished. Without sensors it looks at the interval above.",
+          "plate_person": "Optional: a camera's person detection in the printers' room. The AI is then only asked once somebody was there after the print ended and has left again, and only about the printer that has finished. If somebody is there when the print ends, it waits until they have gone.",
+          "plate_presence": "Optional: a presence or motion sensor of the room. It only counts when the camera has seen no visit; such sensors often stay on for minutes. Without a camera above, it decides alone.",
           "plate_empty_state": "The sensor's state when the plate is empty, for example \"empty\" for a classifier, or \"off\" for a binary sensor that is on while something lies on the plate."
         }
       }

@@ -234,9 +234,18 @@ async def test_with_a_room_sensor_the_ai_waits_for_a_visit(
 
     looker = Looker(hass)
     looker.answer = {"plate": "empty", "plate_type": "build_plate", "confidence": 95, "note": ""}
+    from custom_components.bambu_buddy.const import CONF_PLATE_PERSON
+
     hass.states.async_set("binary_sensor.room_person", "off")
+    # A presence sensor that never lets go must not hold the look back: the camera decides.
+    hass.states.async_set("binary_sensor.room_presence", "on")
     hass.config_entries.async_update_entry(
-        entry, options={CONF_PLATE_AI: "ai_task.looker", CONF_PLATE_PRESENCE: ["binary_sensor.room_person"]}
+        entry,
+        options={
+            CONF_PLATE_AI: "ai_task.looker",
+            CONF_PLATE_PERSON: ["binary_sensor.room_person"],
+            CONF_PLATE_PRESENCE: ["binary_sensor.room_presence"],
+        },
     )
     freezer.move_to(RECORDED_AT)
     assert await hass.config_entries.async_setup(entry.entry_id)

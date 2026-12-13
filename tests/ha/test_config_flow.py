@@ -294,7 +294,7 @@ async def test_options_plate_sensor(hass: HomeAssistant, setup, bambuddy) -> Non
     # One field per printer, under the printer's name.
     fields = [str(key) for key in result["data_schema"].schema]
     beta = next(field for field in fields if field.startswith("Beta"))
-    assert len(fields) == 4 + 3 + 2
+    assert len(fields) == 5 + 3 + 2
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {

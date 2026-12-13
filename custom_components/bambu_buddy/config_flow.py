@@ -53,6 +53,7 @@ from .const import (
     CONF_PLATE_AI_MINUTES,
     CONF_PLATE_EMPTY_MINUTES,
     CONF_PLATE_EMPTY_STATE,
+    CONF_PLATE_PERSON,
     CONF_PLATE_PRESENCE,
     CONF_PLATE_SENSORS,
     CONF_PRINTERS,
@@ -522,6 +523,7 @@ class BambuOptionsFlow(OptionsFlow):
                     CONF_PLATE_AI: user_input.get(CONF_PLATE_AI) or None,
                     CONF_PLATE_AI_MINUTES: int(user_input[CONF_PLATE_AI_MINUTES]),
                     CONF_PLATE_AI_HINT: str(user_input.get(CONF_PLATE_AI_HINT) or "").strip() or None,
+                    CONF_PLATE_PERSON: list(user_input.get(CONF_PLATE_PERSON) or []),
                     CONF_PLATE_PRESENCE: list(user_input.get(CONF_PLATE_PRESENCE) or []),
                     CONF_PLATE_SENSORS: sensors,
                     CONF_PLATE_EMPTY_STATE: str(user_input[CONF_PLATE_EMPTY_STATE]).strip(),
@@ -533,6 +535,9 @@ class BambuOptionsFlow(OptionsFlow):
             vol.Optional(CONF_PLATE_AI): _PLATE_AI,
             vol.Required(CONF_PLATE_AI_MINUTES): _PLATE_MINUTES,
             vol.Optional(CONF_PLATE_AI_HINT): _PLATE_HINT,
+            vol.Optional(CONF_PLATE_PERSON): EntitySelector(
+                EntitySelectorConfig(domain="binary_sensor", multiple=True)
+            ),
             vol.Optional(CONF_PLATE_PRESENCE): EntitySelector(
                 EntitySelectorConfig(domain="binary_sensor", multiple=True)
             ),
@@ -544,7 +549,7 @@ class BambuOptionsFlow(OptionsFlow):
             label: chosen[str(printer_id)] for label, printer_id in labels.items() if str(printer_id) in chosen
         }
         suggested[CONF_PLATE_AI_MINUTES] = entry.options.get(CONF_PLATE_AI_MINUTES, DEFAULT_PLATE_AI_MINUTES)
-        for key in (CONF_PLATE_AI, CONF_PLATE_AI_HINT, CONF_PLATE_PRESENCE):
+        for key in (CONF_PLATE_AI, CONF_PLATE_AI_HINT, CONF_PLATE_PERSON, CONF_PLATE_PRESENCE):
             if entry.options.get(key):
                 suggested[key] = entry.options[key]
         suggested[CONF_PLATE_EMPTY_STATE] = entry.options.get(CONF_PLATE_EMPTY_STATE, DEFAULT_PLATE_EMPTY_STATE)

@@ -23,6 +23,7 @@ CONF_PLATE_EMPTY_MINUTES = "plate_empty_minutes"
 CONF_PLATE_AI = "plate_ai_task"
 CONF_PLATE_AI_MINUTES = "plate_ai_minutes"
 CONF_PLATE_PRESENCE = "plate_presence"
+CONF_PLATE_PERSON = "plate_person"
 CONF_PLATE_AI_HINT = "plate_ai_hint"
 
 DEFAULT_AUTO_ACKNOWLEDGE = 10

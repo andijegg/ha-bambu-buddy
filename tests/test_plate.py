@@ -149,3 +149,24 @@ def test_with_a_room_sensor_a_look_waits_for_a_visit() -> None:
     # A new print: the count starts over.
     assert not looks.due(False, at(9100), False, at(6000))
     assert not looks.due(True, at(9200), False, at(6000))
+
+
+def test_the_camera_decides_and_the_presence_sensor_only_stands_in() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from custom_components.bambu_buddy.api.plate import PlateLooks
+
+    start = datetime(2026, 12, 13, 20, 13, tzinfo=UTC)
+    at = lambda seconds: start + timedelta(seconds=seconds)  # noqa: E731
+    looks = PlateLooks(timedelta(minutes=5), by_presence=True)
+    assert not looks.due(True, at(0), False, at(-900), False, at(-900))
+    # Somebody comes: camera and presence sensor both on.
+    assert not looks.due(True, at(30), True, at(-900), True, at(-900))
+    # The camera sees them leave; the presence sensor holds on for minutes. The look does not wait for it.
+    assert not looks.due(True, at(110), False, at(100), True, at(-900))
+    assert looks.due(True, at(150), False, at(100), True, at(-900))
+    # A visit the camera missed: now the presence sensor decides, and waits until it is off.
+    looks = PlateLooks(timedelta(minutes=5), by_presence=True)
+    assert not looks.due(True, at(0), False, at(-900), False, at(-900))
+    assert not looks.due(True, at(60), False, at(-900), True, at(-900))
+    assert looks.due(True, at(400), False, at(-900), False, at(300))

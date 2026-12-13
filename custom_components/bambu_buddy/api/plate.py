@@ -123,11 +123,21 @@ class PlateLooks:
         self._last: datetime | None = None
         self._empties = 0
 
-    def due(self, waiting: bool, now: datetime, present: bool = False, left: datetime | None = None) -> bool:
+    def due(
+        self,
+        waiting: bool,
+        now: datetime,
+        present: bool = False,
+        left: datetime | None = None,
+        other_present: bool = False,
+        other_left: datetime | None = None,
+    ) -> bool:
         """True when a look should start now; the caller then starts one.
 
-        `present`: somebody is in the room now. `left`: when the room was last left.
-        Both only count with `by_presence`.
+        `present`: the main sensor (a camera that sees a person) has somebody in the room now.
+        `left`: when it last saw the room left. `other_...`: the same from the sensors that only
+        stand in (a presence sensor, which holds on for minutes): they count only when the main
+        sensor has seen no visit. All of them only count with `by_presence`.
         """
         if not waiting:
             self._last = None
@@ -139,15 +149,21 @@ class PlateLooks:
                 self._since = now
             if present:
                 return False
-            if left is not None and left > (self._last or self._since):
-                if now - left < self._away:
+            mark = self._last or self._since
+            visit = left if left is not None and left > mark else None
+            if visit is None:
+                # A plate just found empty gets its second look, whoever is said to be in the room.
+                if self._empties and self._last is not None and now - self._last >= self._confirm:
+                    self._last = now
+                    return True
+                # The main sensor saw nobody come and go: the stand-ins decide.
+                if other_present:
                     return False
-                self._last = now
-                return True
-            if self._empties and self._last is not None and now - self._last >= self._confirm:
-                self._last = now
-                return True
-            return False
+                visit = other_left if other_left is not None and other_left > mark else None
+            if visit is None or now - visit < self._away:
+                return False
+            self._last = now
+            return True
         if self._last is not None and now - self._last < self._interval:
             return False
         self._last = now

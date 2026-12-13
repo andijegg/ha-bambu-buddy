@@ -154,13 +154,15 @@
           "plate_ai_task": "KI-Aufgabe, die das Kamerabild ansieht",
           "plate_ai_minutes": "Nachsehen alle",
           "plate_ai_hint": "Was die KI wissen soll",
-          "plate_presence": "Erst nachsehen, wenn jemand im Raum war",
+          "plate_person": "Erst nachsehen, wenn eine Kamera jemanden kommen und gehen sah",
+          "plate_presence": "Ersatz, wenn die Kamera niemanden sah",
           "plate_empty_state": "Sensoren: Zustand, der leer bedeutet",
           "plate_empty_minutes": "Sensoren: leer seit mindestens"
         },
         "data_description": {
           "plate_ai_hint": "Freiwillig, zum Beispiel: „Der weiße Streifen an der Vorderkante gehört zum Drucker.“",
-          "plate_presence": "Optional: Sensoren, die wissen, ob jemand im Raum der Drucker ist, zum Beispiel die Personenerkennung einer Kamera und ein Präsenzmelder. Die KI wird dann erst gefragt, wenn nach dem Druckende jemand da war und wieder gegangen ist, und nur zu dem Drucker, der fertig ist. Ohne Sensoren sieht sie im Abstand oben nach.",
+          "plate_person": "Optional: die Personenerkennung einer Kamera im Raum der Drucker. Die KI wird dann erst gefragt, wenn nach dem Druckende jemand da war und wieder gegangen ist, und nur zu dem Drucker, der fertig ist. Ist beim Druckende schon jemand da, wartet sie, bis er geht.",
+          "plate_presence": "Optional: ein Präsenz- oder Bewegungsmelder des Raums. Er zählt nur, wenn die Kamera keinen Besuch gesehen hat; solche Melder bleiben oft minutenlang an. Ohne Kamera oben entscheidet er allein.",
           "plate_empty_state": "Der Zustand des Sensors bei leerer Platte, zum Beispiel „empty“ bei einer Erkennung oder „off“ bei einem Binärsensor, der an ist, solange etwas auf der Platte liegt."
         }
       }

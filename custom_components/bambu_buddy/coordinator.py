@@ -55,6 +55,7 @@ from .const import (
     CONF_PLATE_AI_MINUTES,
     CONF_PLATE_EMPTY_MINUTES,
     CONF_PLATE_EMPTY_STATE,
+    CONF_PLATE_PERSON,
     CONF_PLATE_PRESENCE,
     CONF_PLATE_SENSORS,
     CONF_QUEUE,
@@ -167,9 +168,11 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         self._plate_hint: str | None = entry.options.get(CONF_PLATE_AI_HINT) or None
         interval = timedelta(minutes=entry.options.get(CONF_PLATE_AI_MINUTES, DEFAULT_PLATE_AI_MINUTES))
         # Sensors that know whether somebody is in the printers' room: a look only after a visit.
+        # The main ones see a person (a camera); the others only stand in when those saw nobody.
+        self._plate_person: list[str] = list(entry.options.get(CONF_PLATE_PERSON) or [])
         self._plate_presence: list[str] = list(entry.options.get(CONF_PLATE_PRESENCE) or [])
         self._plate_looks = {
-            printer.id: PlateLooks(interval, by_presence=bool(self._plate_presence))
+            printer.id: PlateLooks(interval, by_presence=bool(self._plate_person or self._plate_presence))
             for printer in printers
             if printer.id not in self._plate_watches
         }
@@ -285,11 +288,11 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                 _LOGGER.warning("Bambuddy did not take the cleared plate of printer %s: %s", printer_id, err)
         await self.async_acknowledge(printer_id)
 
-    def _plate_room(self) -> tuple[bool, datetime | None]:
-        """Whether somebody is in the printers' room now, and when it was last left."""
+    def _plate_room(self, sensors: list[str]) -> tuple[bool, datetime | None]:
+        """Whether these sensors have somebody in the printers' room now, and when they last saw it left."""
         present = False
         left: datetime | None = None
-        for entity_id in self._plate_presence:
+        for entity_id in sensors:
             state = self.hass.states.get(entity_id)
             if state is None:
                 continue
@@ -538,8 +541,11 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                     PrintStatus.FAILED,
                     PrintStatus.CANCELLED,
                 )
-                present, left = self._plate_room()
-                if looks.due(waiting, now, present, left) and printer_id not in self._plate_looking:
+                main, others = self._plate_person, self._plate_presence
+                if not main:
+                    main, others = others, []
+                room = (*self._plate_room(main), *self._plate_room(others))
+                if looks.due(waiting, now, *room) and printer_id not in self._plate_looking:
                     self.config_entry.async_create_task(
                         self.hass, self.async_check_plate(printer_id), "bambu_buddy plate look"
                     )
