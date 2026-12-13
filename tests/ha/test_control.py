@@ -15,7 +15,13 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.bambu_buddy.api import BambuPermissionError
-from custom_components.bambu_buddy.const import CONF_PRINTERS, DOMAIN
+from custom_components.bambu_buddy.const import (
+    CONF_PLATE_EMPTY_MINUTES,
+    CONF_PLATE_EMPTY_STATE,
+    CONF_PLATE_SENSORS,
+    CONF_PRINTERS,
+    DOMAIN,
+)
 from custom_components.bambu_buddy.diagnostics import async_get_config_entry_diagnostics
 
 from .conftest import RECORDED_AT, URL
@@ -76,6 +82,42 @@ async def test_plate_cleared(hass: HomeAssistant, setup, bambuddy, freezer) -> N
     bambuddy.set_state(2, "FINISH", subtask_name="Neu")
     await refresh(hass, setup)
     assert hass.states.get("sensor.beta_p1s_print_status").state == "finished"
+
+
+async def test_plate_sensor_clears_the_plate(hass: HomeAssistant, entry, bambuddy, freezer) -> None:
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_PLATE_SENSORS: {"2": "sensor.beta_plate"},
+            CONF_PLATE_EMPTY_STATE: "empty",
+            CONF_PLATE_EMPTY_MINUTES: 2,
+        },
+    )
+    hass.states.async_set("sensor.beta_plate", "occupied")
+    freezer.move_to(RECORDED_AT)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.beta_p1s_print_status").state == "finished"
+
+    hass.states.async_set("sensor.beta_plate", "empty")
+    await refresh(hass, entry)
+    freezer.tick(timedelta(minutes=1))
+    await refresh(hass, entry)
+    # Not long enough yet.
+    assert bambuddy.commands == []
+    assert hass.states.get("sensor.beta_p1s_print_status").state == "finished"
+
+    freezer.tick(timedelta(minutes=1))
+    await refresh(hass, entry)
+    await hass.async_block_till_done()
+    # As if "Plate cleared" was pressed: Bambuddy is told, the state is put away.
+    assert bambuddy.commands == [("clear_plate", (2,))]
+    assert hass.states.get("sensor.beta_p1s_print_status").state == "idle"
+
+    # Told once.
+    freezer.tick(timedelta(minutes=5))
+    await refresh(hass, entry)
+    assert bambuddy.commands == [("clear_plate", (2,))]
 
 
 async def test_plate_cleared_not_during_a_print(hass: HomeAssistant, setup, bambuddy) -> None:

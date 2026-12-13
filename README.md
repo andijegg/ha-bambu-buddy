@@ -78,6 +78,22 @@ A printer only gets what it has (no chamber heater on a P1S, no humidity on an A
 A cancelled print returns to `idle` on its own after 10 minutes (configurable, 0 = never). Finished and failed stay
 until "Plate cleared" is pressed. The acknowledgement survives a restart.
 
+### A sensor that sees the empty plate
+
+Optional, under Configure, "Sensor for the empty plate": pick, per printer, a sensor that knows whether the plate
+is empty. The integration does not look at pictures itself; any sensor will do. Two that fit:
+
+- Frigate 0.17 or newer, state classification: add the printer's camera to Frigate, create a classification of
+  type "State" with the classes `empty` and `occupied`, draw the crop around the plate and sort a few dozen
+  pictures of each. Frigate's integration then gives a sensor with the class as its state.
+- A helper (`input_select`, template sensor) that an automation fills from an AI task looking at the camera
+  picture.
+
+After a print the plate counts as cleared once the sensor has first reported something other than the empty state
+and then the empty state without a break for the set time (2 minutes by default). A sensor that says "empty" from
+the start is not believed, so a classifier that does not recognise a print cannot clear the plate. What happens
+then is the same as pressing "Plate cleared": Bambuddy is told, and its queue may start the next print.
+
 For automations: the event entity "Print" per printer (started, paused, resumed, finished, cancelled, failed), and
 the same as `bambu_buddy_event` on the event bus.
 
@@ -126,6 +142,7 @@ Preview with sample data: `python3 -m http.server 8765 --directory .`, then
 - A stop at the printer itself. The rule for it (failed without a reason and without an HMS message) is an
   assumption; a stop through Bambuddy is confirmed.
 - Printers other than the H2C, P1S and A1 mini.
+- The sensor for the empty plate against a real classifier. Verified is the rule with a stand-in sensor.
 
 ## Development
 

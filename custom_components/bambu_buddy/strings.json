@@ -136,7 +136,8 @@
         "title": "Bambu Buddy",
         "menu_options": {
           "printers": "Choose printers",
-          "scope": "What to show"
+          "scope": "What to show",
+          "plate": "Sensor for the empty plate"
         }
       },
       "printers": {
@@ -144,6 +145,17 @@
         "description": "Ticked printers show in Home Assistant. A printer you untick goes with its AMS units and entities; nothing changes in Bambuddy.",
         "data": {
           "printers": "Printers"
+        }
+      },
+      "plate": {
+        "title": "Sensor for the empty plate",
+        "description": "Optional. Pick, per printer, a sensor that sees whether the plate is empty: for example a state classification from Frigate, or a helper fed by an AI that looks at the camera picture. After a print, the plate counts as cleared once the sensor has first seen the print and then reported the empty state for the set time. This does the same as \"Plate cleared\", so Bambuddy's queue may start the next print. Leave a printer empty to keep it manual.",
+        "data": {
+          "plate_empty_state": "State that means empty",
+          "plate_empty_minutes": "Empty for at least"
+        },
+        "data_description": {
+          "plate_empty_state": "The sensor's state when the plate is empty, for example \"empty\" for a classifier, or \"off\" for a binary sensor that is on while something lies on the plate."
         }
       }
     },

@@ -22,6 +22,8 @@ from homeassistant.const import (
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -46,10 +48,15 @@ from .const import (
     CONF_AUTO_ACKNOWLEDGE,
     CONF_CAMERA,
     CONF_MAINTENANCE,
+    CONF_PLATE_EMPTY_MINUTES,
+    CONF_PLATE_EMPTY_STATE,
+    CONF_PLATE_SENSORS,
     CONF_PRINTERS,
     CONF_QUEUE,
     CONF_STATISTICS,
     DEFAULT_AUTO_ACKNOWLEDGE,
+    DEFAULT_PLATE_EMPTY_MINUTES,
+    DEFAULT_PLATE_EMPTY_STATE,
     DOMAIN,
     KEY_NAME,
     KEY_RIGHTS,
@@ -70,6 +77,11 @@ _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 _REGIONS = SelectSelector(SelectSelectorConfig(options=["global", "china"], translation_key="region"))
 _MINUTES = NumberSelector(
     NumberSelectorConfig(min=0, max=240, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="min")
+)
+
+_PLATE_SENSOR = EntitySelector(EntitySelectorConfig(domain=["sensor", "binary_sensor"]))
+_PLATE_MINUTES = NumberSelector(
+    NumberSelectorConfig(min=1, max=120, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="min")
 )
 
 _SCOPE_SCHEMA = vol.Schema(
@@ -488,7 +500,35 @@ class BambuOptionsFlow(OptionsFlow):
     """Configure: which printers, and what to show."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["printers", "scope"])
+        return self.async_show_menu(step_id="init", menu_options=["printers", "scope", "plate"])
+
+    async def async_step_plate(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """A sensor per printer that sees the empty plate. The fields carry the printers' names."""
+        entry = self.config_entry
+        printers = entry.runtime_data.printers
+        labels = {_label(printer): printer_id for printer_id, printer in printers.items()}
+        if user_input is not None:
+            sensors = {str(labels[label]): user_input[label] for label in labels if user_input.get(label)}
+            return self.async_create_entry(
+                data={
+                    **entry.options,
+                    CONF_PLATE_SENSORS: sensors,
+                    CONF_PLATE_EMPTY_STATE: str(user_input[CONF_PLATE_EMPTY_STATE]).strip(),
+                    CONF_PLATE_EMPTY_MINUTES: int(user_input[CONF_PLATE_EMPTY_MINUTES]),
+                }
+            )
+        chosen = entry.options.get(CONF_PLATE_SENSORS) or {}
+        fields: dict[Any, Any] = {vol.Optional(label): _PLATE_SENSOR for label in labels}
+        fields[vol.Required(CONF_PLATE_EMPTY_STATE)] = str
+        fields[vol.Required(CONF_PLATE_EMPTY_MINUTES)] = _PLATE_MINUTES
+        suggested = {
+            label: chosen[str(printer_id)] for label, printer_id in labels.items() if str(printer_id) in chosen
+        }
+        suggested[CONF_PLATE_EMPTY_STATE] = entry.options.get(CONF_PLATE_EMPTY_STATE, DEFAULT_PLATE_EMPTY_STATE)
+        suggested[CONF_PLATE_EMPTY_MINUTES] = entry.options.get(CONF_PLATE_EMPTY_MINUTES, DEFAULT_PLATE_EMPTY_MINUTES)
+        return self.async_show_form(
+            step_id="plate", data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), suggested)
+        )
 
     async def async_step_printers(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self.config_entry
@@ -510,7 +550,8 @@ class BambuOptionsFlow(OptionsFlow):
 
     async def async_step_scope(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=_scope(user_input))
+            # The plate sensors are set in their own step and stay.
+            return self.async_create_entry(data={**self.config_entry.options, **_scope(user_input)})
         return self.async_show_form(
             step_id="scope",
             data_schema=self.add_suggested_values_to_schema(_SCOPE_SCHEMA, _scope(self.config_entry.options)),

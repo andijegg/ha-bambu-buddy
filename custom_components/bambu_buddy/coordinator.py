@@ -39,14 +39,20 @@ from .api import (
     Statistics,
 )
 from .api.live import PRINTER_MESSAGES, listen
+from .api.plate import PlateWatch
 from .api.state import ACTIVE_STATES
 from .const import (
     COMMAND_SETTLE,
     CONF_AUTO_ACKNOWLEDGE,
     CONF_MAINTENANCE,
+    CONF_PLATE_EMPTY_MINUTES,
+    CONF_PLATE_EMPTY_STATE,
+    CONF_PLATE_SENSORS,
     CONF_QUEUE,
     CONF_STATISTICS,
     DEFAULT_AUTO_ACKNOWLEDGE,
+    DEFAULT_PLATE_EMPTY_MINUTES,
+    DEFAULT_PLATE_EMPTY_STATE,
     DOMAIN,
     EVENT_BAMBU,
     LIVE_BACKOFF_FIRST,
@@ -132,6 +138,14 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         minutes = entry.options.get(CONF_AUTO_ACKNOWLEDGE, DEFAULT_AUTO_ACKNOWLEDGE)
         auto = {PrintStatus.CANCELLED: timedelta(minutes=minutes) if minutes else None}
         self._trackers = {printer.id: PrintTracker(auto) for printer in printers}
+        # A sensor that sees the empty plate, per printer: (entity id, its watch).
+        empty_state = entry.options.get(CONF_PLATE_EMPTY_STATE, DEFAULT_PLATE_EMPTY_STATE)
+        hold = timedelta(minutes=entry.options.get(CONF_PLATE_EMPTY_MINUTES, DEFAULT_PLATE_EMPTY_MINUTES))
+        self._plate_watches: dict[int, tuple[str, PlateWatch]] = {
+            int(printer_id): (entity_id, PlateWatch(empty_state, hold))
+            for printer_id, entity_id in (entry.options.get(CONF_PLATE_SENSORS) or {}).items()
+            if int(printer_id) in self.printers and entity_id
+        }
         # Printers whose print log was read for their present rest.
         self._log_read: set[int] = set()
         self._verdict_timer: CALLBACK_TYPE | None = None
@@ -203,6 +217,18 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         await self._async_save_acknowledged()
         await self.async_refresh()
         return True
+
+    async def _async_plate_seen_empty(self, printer_id: int, entity_id: str) -> None:
+        """The plate sensor saw the plate empty for long enough: as if "Plate cleared" was pressed."""
+        _LOGGER.info("Plate of printer %s is empty according to %s", printer_id, entity_id)
+        data = (self.data or {}).get(printer_id)
+        if data is not None and data.state.awaiting_plate_clear:
+            try:
+                await self.async_command(self.client.clear_plate(printer_id))
+            except HomeAssistantError as err:
+                # Home Assistant's own state still goes back to idle.
+                _LOGGER.warning("Bambuddy did not take the cleared plate of printer %s: %s", printer_id, err)
+        await self.async_acknowledge(printer_id)
 
     async def _async_save_acknowledged(self) -> None:
         await self._store.async_save(
@@ -276,6 +302,15 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                 snapshot = tracker.update(state, now)
                 events.extend(snapshot.events)
             awaiting = awaiting or tracker.awaiting_verdict
+
+            watch = self._plate_watches.get(printer_id)
+            if watch is not None:
+                sensor = self.hass.states.get(watch[0])
+                waiting = snapshot.status in (PrintStatus.FINISHED, PrintStatus.FAILED, PrintStatus.CANCELLED)
+                if watch[1].update(waiting, sensor.state if sensor else None, now):
+                    self.config_entry.async_create_background_task(
+                        self.hass, self._async_plate_seen_empty(printer_id, watch[0]), "bambu_buddy plate seen empty"
+                    )
 
             previous = (self.data or {}).get(printer_id)
             data[printer_id] = PrinterData(info, state, snapshot, _end_time(state, snapshot, now, previous))

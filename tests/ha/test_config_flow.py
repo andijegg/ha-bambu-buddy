@@ -20,6 +20,9 @@ from custom_components.bambu_buddy.const import (
     CONF_AUTO_ACKNOWLEDGE,
     CONF_CAMERA,
     CONF_MAINTENANCE,
+    CONF_PLATE_EMPTY_MINUTES,
+    CONF_PLATE_EMPTY_STATE,
+    CONF_PLATE_SENSORS,
     CONF_PRINTERS,
     CONF_QUEUE,
     CONF_STATISTICS,
@@ -256,7 +259,7 @@ async def test_new_address_is_another_bambuddy(hass: HomeAssistant, setup, bambu
 
 async def test_options_printers(hass: HomeAssistant, setup, bambuddy) -> None:
     result = await hass.config_entries.options.async_init(setup.entry_id)
-    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["printers", "scope"]
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["printers", "scope", "plate"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "printers"})
     assert result["step_id"] == "printers"
     result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_PRINTERS: ["2"]})
@@ -278,3 +281,37 @@ async def test_options_scope(hass: HomeAssistant, setup, bambuddy) -> None:
     assert setup.options[CONF_STATISTICS] is False and setup.options[CONF_AUTO_ACKNOWLEDGE] == 0
     # Reloaded: the totals are not asked for any more.
     assert setup.runtime_data.server.data.statistics is None
+
+
+async def test_options_plate_sensor(hass: HomeAssistant, setup, bambuddy) -> None:
+    hass.states.async_set("sensor.beta_plate", "occupied")
+    result = await hass.config_entries.options.async_init(setup.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "plate"})
+    assert result["step_id"] == "plate"
+    # One field per printer, under the printer's name.
+    fields = [str(key) for key in result["data_schema"].schema]
+    beta = next(field for field in fields if field.startswith("Beta"))
+    assert len(fields) == 3 + 2
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {beta: "sensor.beta_plate", CONF_PLATE_EMPTY_STATE: " empty ", CONF_PLATE_EMPTY_MINUTES: 5}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert setup.options[CONF_PLATE_SENSORS] == {"2": "sensor.beta_plate"}
+    assert setup.options[CONF_PLATE_EMPTY_STATE] == "empty" and setup.options[CONF_PLATE_EMPTY_MINUTES] == 5
+
+    # "What to show" keeps the sensors.
+    result = await hass.config_entries.options.async_init(setup.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "scope"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], SCOPE)
+    await hass.async_block_till_done()
+    assert setup.options[CONF_PLATE_SENSORS] == {"2": "sensor.beta_plate"}
+
+    # Emptying the field takes the sensor away.
+    result = await hass.config_entries.options.async_init(setup.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "plate"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_PLATE_EMPTY_STATE: "empty", CONF_PLATE_EMPTY_MINUTES: 5}
+    )
+    await hass.async_block_till_done()
+    assert setup.options[CONF_PLATE_SENSORS] == {}

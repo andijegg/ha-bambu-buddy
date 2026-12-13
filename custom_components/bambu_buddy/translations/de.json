@@ -136,7 +136,8 @@
         "title": "Bambu Buddy",
         "menu_options": {
           "printers": "Drucker wählen",
-          "scope": "Umfang"
+          "scope": "Umfang",
+          "plate": "Sensor für die leere Platte"
         }
       },
       "printers": {
@@ -144,6 +145,17 @@
         "description": "Drucker mit Haken erscheinen in Home Assistant. Ein Drucker ohne Haken verschwindet mit seinen AMS und Entitäten. In Bambuddy ändert sich nichts.",
         "data": {
           "printers": "Drucker"
+        }
+      },
+      "plate": {
+        "title": "Sensor für die leere Platte",
+        "description": "Freiwillig. Wähle je Drucker einen Sensor, der sieht, ob die Platte leer ist: zum Beispiel eine Zustandserkennung aus Frigate oder einen Helfer, den eine KI mit dem Kamerabild füttert. Nach einem Druck gilt die Platte als abgeräumt, sobald der Sensor zuerst den Druck gesehen und danach für die eingestellte Zeit den leeren Zustand gemeldet hat. Das wirkt wie „Platte frei“, Bambuddys Warteschlange darf also den nächsten Druck starten. Bleibt ein Drucker leer, wird er weiter von Hand gemeldet.",
+        "data": {
+          "plate_empty_state": "Zustand, der leer bedeutet",
+          "plate_empty_minutes": "Leer seit mindestens"
+        },
+        "data_description": {
+          "plate_empty_state": "Der Zustand des Sensors bei leerer Platte, zum Beispiel „empty“ bei einer Erkennung oder „off“ bei einem Binärsensor, der an ist, solange etwas auf der Platte liegt."
         }
       }
     },

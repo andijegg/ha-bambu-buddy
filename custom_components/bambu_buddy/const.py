@@ -14,7 +14,14 @@ CONF_MAINTENANCE = "maintenance"
 CONF_STATISTICS = "statistics"
 CONF_AUTO_ACKNOWLEDGE = "auto_acknowledge_minutes"
 
+# A sensor per printer that sees the empty plate: {printer id as text: entity id}.
+CONF_PLATE_SENSORS = "plate_sensors"
+CONF_PLATE_EMPTY_STATE = "plate_empty_state"
+CONF_PLATE_EMPTY_MINUTES = "plate_empty_minutes"
+
 DEFAULT_AUTO_ACKNOWLEDGE = 10
+DEFAULT_PLATE_EMPTY_STATE = "empty"
+DEFAULT_PLATE_EMPTY_MINUTES = 2
 
 # With the live connection up, the timer is only a net.
 POLL_LIVE = timedelta(seconds=30)
