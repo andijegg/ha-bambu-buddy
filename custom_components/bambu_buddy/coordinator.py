@@ -200,6 +200,11 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         tracker = self._trackers[printer_id]
         if not tracker.acknowledge():
             return False
+        await self._async_save_acknowledged()
+        await self.async_refresh()
+        return True
+
+    async def _async_save_acknowledged(self) -> None:
         await self._store.async_save(
             {
                 "acknowledged": {
@@ -209,8 +214,6 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                 }
             }
         )
-        await self.async_refresh()
-        return True
 
     # --- events ----------------------------------------------------------
 
@@ -255,6 +258,7 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         data: dict[int, PrinterData] = {}
         awaiting = False
         job_ended = False
+        acknowledged_before = {pid: tracker.acknowledged_key for pid, tracker in self._trackers.items()}
         for printer_id, info in self.printers.items():
             # A printer Bambuddy no longer reports counts as not connected.
             state = states.get(printer_id) or PrinterState.from_api({"id": printer_id, "connected": False})
@@ -290,6 +294,9 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                 for listener in list(self._event_listeners):
                     listener(printer_id, event)
 
+        if acknowledged_before != {pid: tracker.acknowledged_key for pid, tracker in self._trackers.items()}:
+            # A plate reported clear in another app, or a new job: kept across a restart.
+            await self._async_save_acknowledged()
         self._async_schedule_verdict(awaiting)
         if job_ended:
             # Print hours, queue and totals moved.

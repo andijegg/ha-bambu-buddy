@@ -105,6 +105,27 @@ def test_recorded_p1s_stays_finished_until_acknowledged(raw_p1s) -> None:
     assert again.update(PrinterState.from_api(raw_p1s), T0 + timedelta(days=4)).status is PrintStatus.IDLE
 
 
+def test_plate_cleared_somewhere_else(raw_p1s) -> None:
+    """Bambuddy drops `awaiting_plate_clear`: someone reported the plate clear in another app."""
+    tracker = PrintTracker()
+    assert tracker.update(PrinterState.from_api(raw_p1s), T0).status is PrintStatus.FINISHED
+    cleared = state(raw_p1s, "FINISH", awaiting_plate_clear=False)
+    assert tracker.update(cleared, T0 + minutes(5)).status is PrintStatus.IDLE
+    assert tracker.acknowledged_key is not None
+    # The next job starts clean and ends as finished again.
+    tracker.update(state(raw_p1s, "RUNNING", awaiting_plate_clear=True), T0 + minutes(10))
+    finished = tracker.update(state(raw_p1s, "FINISH", awaiting_plate_clear=True), T0 + minutes(60))
+    assert finished.status is PrintStatus.FINISHED
+
+
+def test_flag_never_set_is_no_acknowledgement(raw_p1s) -> None:
+    """A finished print without the flag stays finished: only the change counts."""
+    tracker = PrintTracker()
+    unflagged = state(raw_p1s, "FINISH", awaiting_plate_clear=False)
+    assert tracker.update(unflagged, T0).status is PrintStatus.FINISHED
+    assert tracker.update(unflagged, T0 + minutes(5)).status is PrintStatus.FINISHED
+
+
 def test_recorded_a1mini_is_idle(raw_a1mini) -> None:
     tracker = PrintTracker()
     snapshot = tracker.update(PrinterState.from_api(raw_a1mini), T0)

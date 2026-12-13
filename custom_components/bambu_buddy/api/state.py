@@ -9,7 +9,9 @@ is missing:
   `failed` without a reason and without an HMS message; that is taken as
   cancelled as well and marked as inferred.
 - Acknowledging: an end state goes back to idle once the plate is reported
-  clear, or by itself after a set time.
+  clear, or by itself after a set time. Reported clear somewhere else
+  (Bambuddy's own page, another app) counts too: Bambuddy then drops its
+  `awaiting_plate_clear`.
 - Events on every change, for automations.
 
 No Home Assistant imports, no clock of its own: the caller passes `now`.
@@ -168,6 +170,8 @@ class PrintTracker:
         self._old_messages: frozenset[str] = frozenset()
         self._last_status: PrintStatus | None = None
         self._job_name: str | None = None
+        # Bambuddy's `awaiting_plate_clear` as last seen in this end state; None outside one.
+        self._plate_waiting: bool | None = None
 
     # --- what the caller stores across restarts -------------------------
 
@@ -287,6 +291,16 @@ class PrintTracker:
                 self._ended_at = now
                 self._pending_since = now
         self._previous = current
+
+        # The plate was reported clear somewhere else: Bambuddy dropped its flag while the
+        # printer stayed in the same end state. Only the change counts, not a flag that was
+        # never set.
+        if current in END_STATES:
+            if self._plate_waiting and not state.awaiting_plate_clear:
+                self._acknowledged_key = self._end_key()
+            self._plate_waiting = state.awaiting_plate_clear
+        else:
+            self._plate_waiting = None
 
         if self._pending_since is not None:
             verdict = self._verdict(current, now)
