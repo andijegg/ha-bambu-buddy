@@ -54,3 +54,21 @@ def test_the_model_is_told_which_pictures_are_references(tmp_path: Path) -> None
     text = with_examples(INSTRUCTIONS, pe.examples(tmp_path, "p"))
     assert "You get 2 pictures" in text and "Picture 1: an empty bed" in text and "this same printer" in text
     assert "Picture 2, the last one, is the present picture" in text
+
+
+def test_of_what_it_keeps_by_itself_only_the_newest_stay(tmp_path: Path) -> None:
+    import os
+
+    for number, picture in enumerate((b"1", b"2", b"3", b"4")):
+        path = pe.save_auto(tmp_path, "p", "occupied", picture)
+        os.utime(path, (1000 + number, 1000 + number))
+    kept = sorted(p.name for p in pe.folder(tmp_path, "p").iterdir())
+    assert kept == ["occupied_auto_1.jpg", "occupied_auto_2.jpg", "occupied_auto_3.jpg"]
+    assert (pe.folder(tmp_path, "p") / "occupied_auto_1.jpg").read_bytes() == b"4"
+    assert (pe.folder(tmp_path, "p") / "occupied_auto_3.jpg").read_bytes() == b"2"
+    # Of one kind the newest two go along, kind by kind.
+    pe.save(tmp_path, "p", "rotary", b"r")
+    pe.save(tmp_path, "p", "empty", b"e")
+    found = pe.examples(tmp_path, "p")
+    assert [e.label for e in found] == ["empty", "occupied", "occupied", "rotary"]
+    assert found[1].path.name == "occupied_auto_1.jpg"

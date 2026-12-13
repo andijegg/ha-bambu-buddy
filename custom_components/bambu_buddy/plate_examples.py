@@ -14,8 +14,12 @@ FOLDER = ("bambu_buddy", "plate_examples")
 SHARED = "all"
 SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
 MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
-# The most pictures sent along with one look: each one costs the model time and money.
+# The most pictures sent along with one look, and of one kind: each one costs the model time and money.
 MOST = 8
+OF_A_KIND = 2
+# Pictures the integration keeps by itself, per printer and kind: the newest few.
+AUTO = "auto"
+KEPT = 3
 
 # Label -> what the model is told the picture shows.
 LABELS = {
@@ -65,6 +69,25 @@ def save(root: Path, key: str, label: str, picture: bytes) -> Path:
     return path
 
 
+def save_auto(root: Path, key: str, label: str, picture: bytes, kept: int = KEPT) -> Path:
+    """Keeps a picture the integration took by itself; of those only the newest `kept` stay."""
+    if label not in LABELS:
+        raise ValueError(label)
+    target = folder(root, key)
+    target.mkdir(parents=True, exist_ok=True)
+    for number in range(kept, 0, -1):
+        path = target / f"{label}_{AUTO}_{number}.jpg"
+        if not path.exists():
+            continue
+        if number == kept:
+            path.unlink()
+        else:
+            path.replace(target / f"{label}_{AUTO}_{number + 1}.jpg")
+    path = target / f"{label}_{AUTO}_1.jpg"
+    path.write_bytes(picture)
+    return path
+
+
 def forget(root: Path, key: str, label: str | None) -> int:
     """Removes the printer's picture for a label, or all of its pictures. How many went."""
     gone = 0
@@ -79,14 +102,15 @@ def forget(root: Path, key: str, label: str | None) -> int:
 
 
 def _in(target: Path, own: bool) -> list[Example]:
+    """The folder's pictures: kind by kind, of each kind the newest few."""
     if not target.is_dir():
         return []
-    found = []
-    for path in sorted(target.iterdir()):
+    kinds: dict[str, list[tuple[float, str, Path]]] = {}
+    for path in target.iterdir():
         label = label_of(path.name) if path.suffix.lower() in SUFFIXES and path.is_file() else None
         if label is not None:
-            found.append(Example(label, path, own))
-    return found
+            kinds.setdefault(label, []).append((-path.stat().st_mtime, path.name, path))
+    return [Example(label, path, own) for label in LABELS for _, _, path in sorted(kinds.get(label, []))[:OF_A_KIND]]
 
 
 def examples(root: Path, key: str, most: int = MOST) -> list[Example]:

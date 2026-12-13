@@ -178,6 +178,8 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         self._plate_pictures: dict[int, bytes] = {}
         self._plate_agreed: dict[int, int] = {}
         self._plate_looking: set[int] = set()
+        # Printers whose plate the model or a sensor reported clear, not a person.
+        self._plate_not_by_hand: set[int] = set()
         # Printers whose print log was read for their present rest.
         self._log_read: set[int] = set()
         self._verdict_timer: CALLBACK_TYPE | None = None
@@ -272,6 +274,8 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
     async def _async_plate_seen_empty(self, printer_id: int, entity_id: str) -> None:
         """The plate sensor saw the plate empty for long enough: as if "Plate cleared" was pressed."""
         _LOGGER.info("Plate of printer %s is empty according to %s", printer_id, entity_id)
+        # What the model found empty is not kept as a picture of an empty plate: it would teach itself its errors.
+        self._plate_not_by_hand.add(printer_id)
         data = (self.data or {}).get(printer_id)
         if data is not None and data.state.awaiting_plate_clear:
             try:
@@ -323,8 +327,11 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
             await self._async_plate_seen_empty(printer_id, self.plate_ai)
         return view
 
-    async def async_learn_plate(self, printer_id: int, label: str) -> bool:
-        """Keeps the camera's present picture as what this printer's bed looks like for a label."""
+    async def async_learn_plate(self, printer_id: int, label: str, by_itself: bool = False) -> bool:
+        """Keeps the camera's present picture as what this printer's bed looks like for a label.
+
+        `by_itself`: not asked for by the owner, kept among the newest few of its kind.
+        """
         data = (self.data or {}).get(printer_id)
         if data is None or not data.state.connected or not self.allowed(PERMISSION_CAMERA):
             return False
@@ -347,7 +354,11 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         if not picture:
             return False
         await self.hass.async_add_executor_job(
-            plate_examples.save, Path(self.hass.config.path()), self.device_key(printer_id), label, picture
+            plate_examples.save_auto if by_itself else plate_examples.save,
+            Path(self.hass.config.path()),
+            self.device_key(printer_id),
+            label,
+            picture,
         )
         self._plate_forget_answer(printer_id)
         return True
@@ -358,6 +369,30 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         )
         self._plate_forget_answer(printer_id)
         return gone
+
+    def _plate_keep_learning(
+        self,
+        printer_id: int,
+        before: PrinterState,
+        state: PrinterState,
+        status: PrintStatus,
+        events: list[PrintEvent],
+    ) -> None:
+        """Every print teaches: what the bed looks like when a print has ended, and after somebody cleared it."""
+        label = None
+        if PrintEvent.STARTED in events:
+            self._plate_not_by_hand.discard(printer_id)
+        if PrintEvent.FINISHED in events:
+            label = "occupied"
+        elif before.awaiting_plate_clear and not state.awaiting_plate_clear and state.connected:
+            by_hand = printer_id not in self._plate_not_by_hand
+            self._plate_not_by_hand.discard(printer_id)
+            if by_hand and status not in (PrintStatus.PRINTING, PrintStatus.PAUSED):
+                label = "empty"
+        if label is not None:
+            self.config_entry.async_create_task(
+                self.hass, self.async_learn_plate(printer_id, label, by_itself=True), "bambu_buddy plate learns"
+            )
 
     def _plate_forget_answer(self, printer_id: int) -> None:
         """What the model learns from changed: its last answer is not reused."""
@@ -510,6 +545,8 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
                     )
 
             previous = (self.data or {}).get(printer_id)
+            if self.plate_ai and previous is not None:
+                self._plate_keep_learning(printer_id, previous.state, state, snapshot.status, events)
             data[printer_id] = PrinterData(info, state, snapshot, _end_time(state, snapshot, now, previous))
             for event in events:
                 job_ended = job_ended or event in (PrintEvent.FINISHED, PrintEvent.CANCELLED, PrintEvent.FAILED)
