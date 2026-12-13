@@ -115,10 +115,15 @@ then sends the references along and tells the model which is which. `bambu_buddy
 Pictures that hold for every printer can be put by hand into `config/bambu_buddy/plate_examples/all/`, named after
 what they show (`laser_platform.jpg`, `cutting_mat_2.jpg`).
 
-**Only after a visit.** Somebody has to come and take the print off. Pick sensors that know whether somebody is
-in the printers' room (a camera's person detection, a presence sensor) and the AI is asked only once somebody was
-there after the print ended and has left again, and only about the printer that has finished. If somebody is in
-the room when the print ends, it waits until they have gone.
+**Only after a visit.** Somebody has to come and take the print off. Pick a camera's person detection in the
+printers' room and the AI is asked only once somebody was there after the print ended and has left again, and only
+about the printer that has finished. If somebody is in the room when the print ends, it waits until they have gone.
+A presence or motion sensor can be added as a stand-in: it only counts when the camera saw no visit, because such
+sensors often stay on for minutes. Without a camera it decides alone.
+
+**It keeps learning.** After every finished print the integration keeps the camera's picture as "occupied", after
+every plate somebody reported clear by hand as "empty": the newest three of each. What the AI itself found empty
+is not kept, so it does not teach itself its own mistakes. Of each kind the newest two pictures go along with a look.
 
 ## Actions
 
