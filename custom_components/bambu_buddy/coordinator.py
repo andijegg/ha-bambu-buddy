@@ -168,6 +168,7 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         # What the last look found, per printer; the picture it was asked about, small.
         self.plate_views: dict[int, PlateView] = {}
         self._plate_pictures: dict[int, bytes] = {}
+        self._plate_agreed: dict[int, int] = {}
         self._plate_looking: set[int] = set()
         # Printers whose print log was read for their present rest.
         self._log_read: set[int] = set()
@@ -320,10 +321,14 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
             except BambuError as err:
                 _LOGGER.debug("No camera picture of printer %s: %s", printer_id, err)
             known = self.plate_views.get(printer_id)
-            if known is not None and same_picture(small, self._plate_pictures.get(printer_id)):
+            unchanged = same_picture(small, self._plate_pictures.get(printer_id))
+            # A model can err once: an answer is only kept for an unchanged picture after it was given twice.
+            if known is not None and unchanged and self._plate_agreed.get(printer_id, 0) >= 2:
                 return known
             view = await async_ask(self.hass, self.plate_ai or "", camera, self._plate_hint)
             if view is not None and small is not None:
+                same_answer = known is not None and unchanged and known.plate == view.plate
+                self._plate_agreed[printer_id] = self._plate_agreed.get(printer_id, 0) + 1 if same_answer else 1
                 self._plate_pictures[printer_id] = small
             if view is not None:
                 _LOGGER.info(

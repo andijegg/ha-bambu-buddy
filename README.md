@@ -87,7 +87,7 @@ cleared": Bambuddy is told, and its queue may start the next print.
 or a local model that takes pictures). When a print has ended, the model gets the printer's camera picture and
 answers whether the bed is empty and what is mounted on it. While the plate waits it looks again at the set
 interval (5 minutes by default), and only asks the model when the picture has changed since the last look. Two
-looks in a row that find the bed empty with a confidence of at least 80 clear the plate. If the chamber light is
+looks in a row that find the bed empty with a confidence of at least 70 clear the plate. If the chamber light is
 off, it is switched on for the look and off again. No training, no extra software.
 
 This adds, per printer:

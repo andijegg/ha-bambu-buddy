@@ -99,7 +99,7 @@ class PlateLooks:
     row that found it empty with at least `min_confidence`.
     """
 
-    def __init__(self, interval: timedelta, needed: int = 2, min_confidence: int = 80) -> None:
+    def __init__(self, interval: timedelta, needed: int = 2, min_confidence: int = 70) -> None:
         self._interval = interval
         self._needed = needed
         self._min_confidence = min_confidence
