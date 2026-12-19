@@ -169,7 +169,7 @@ Preview with sample data: `python3 -m http.server 8765 --directory .`, then
 - Signing in with user and password, creating a key, connecting the Bambu account: only against a stand-in.
 - A stop at the printer itself. The rule for it (failed without a reason and without an HMS message) is an
   assumption; a stop through Bambuddy is confirmed.
-- Printers other than the H2C, P1S and A1 mini.
+- Printers other than the H2C, P1S, A1 mini and A2L. On the A2L only the entities and its AMS Lite were looked at.
 - The sensor for the empty plate against a real classifier. Verified is the rule with a stand-in sensor.
 - The AI's judgement over many prints. Verified is one look per printer on an H2C, a P1S and an A1 mini with
   Claude, and the rule around it with a stand-in.

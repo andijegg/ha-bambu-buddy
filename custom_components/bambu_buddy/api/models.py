@@ -18,7 +18,9 @@ TRAY_NONE = 255
 # AMS HT units count from here.
 AMS_HT_FIRST_ID = 128
 # `ams_type` as the printer reports it.
-AMS_MODELS = {1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT"}
+AMS_MODELS = {1: "AMS", 2: "AMS Lite", 3: "AMS 2 Pro", 4: "AMS HT", 5: "AMS Lite"}
+# The AMS Lite reports 2 on the A1 and A1 mini and 5 on the A2L. It has no sensors and cannot dry.
+AMS_LITE_TYPES = (2, 5)
 # Extruder numbers of two-nozzle printers.
 EXTRUDER_RIGHT = 0
 EXTRUDER_LEFT = 1
@@ -234,6 +236,11 @@ class AmsUnit:
     def model(self) -> str:
         """The unit's product name."""
         return AMS_MODELS.get(self.ams_type or 0) or ("AMS HT" if self.is_ht else "AMS")
+
+    @property
+    def is_lite(self) -> bool:
+        """An AMS Lite: no humidity or temperature sensor, no drying."""
+        return self.ams_type in AMS_LITE_TYPES
 
     def holds(self, global_tray_id: int | None) -> bool:
         """Whether the tray the printer feeds from sits in this unit."""

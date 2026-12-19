@@ -356,13 +356,13 @@ AMS_SENSORS: tuple[BambuAmsSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda unit: unit.humidity,
         # The AMS Lite has no sensor and reports 0.
-        exists_fn=lambda unit, data: unit.ams_type != 2,
+        exists_fn=lambda unit, data: not unit.is_lite,
     ),
     BambuAmsSensorDescription(
         key="temperature",
         translation_key="ams_temperature",
         value_fn=lambda unit: unit.temperature,
-        exists_fn=lambda unit, data: unit.ams_type != 2,
+        exists_fn=lambda unit, data: not unit.is_lite,
         **{**_TEMPERATURE, "suggested_display_precision": 1},
     ),
     BambuAmsSensorDescription(
