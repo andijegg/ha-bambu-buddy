@@ -90,7 +90,7 @@ async def async_setup_entry(
         )
         for unit in data.state.ams:
             entities.append(BambuAmsActive(coordinator, printer_id, unit.id))
-            if data.state.supports_drying and unit.ams_type in (3, 4):
+            if (data.state.supports_drying or data.state.drying_screen_only) and unit.ams_type in (3, 4):
                 entities.append(BambuAmsDrying(coordinator, printer_id, unit.id))
     if coordinator.server.data.cloud is not None:
         entities.append(BambuCloudConnected(coordinator))
@@ -148,6 +148,18 @@ class BambuAmsDrying(BambuAmsEntity, BinarySensorEntity):
     def is_on(self) -> bool | None:
         unit = self.unit
         return unit.drying if unit is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """What the card's drying dialog needs: the unit's limit and whether
+        this printer takes the start from afar at all."""
+        state = self.printer.state
+        unit = self.unit
+        return {
+            "max_temperature": 85 if unit is not None and unit.ams_type == 4 else 65,
+            "remote_start": state.supports_drying,
+            "while_printing": state.drying_while_printing,
+        }
 
 
 class BambuCloudConnected(BambuServerEntity, BinarySensorEntity):

@@ -72,14 +72,15 @@ function build(statusAlpha) {
 
   dev('amsa', 'Alpha H2C AMS A', 'AMS 2 Pro', 'alpha');
   ent('amsa', 'sensor', 'ams_humidity', 'amsa_h', 4); ent('amsa', 'sensor', 'ams_temperature', 'amsa_t', 65);
-  ent('amsa', 'binary_sensor', 'ams_drying', 'amsa_dry', 'on'); ent('amsa', 'sensor', 'drying_remaining_time', 'amsa_dr', 542);
+  ent('amsa', 'binary_sensor', 'ams_drying', 'amsa_dry', 'on', { max_temperature: 65, remote_start: true, while_printing: true });
+  ent('amsa', 'sensor', 'drying_remaining_time', 'amsa_dr', 542); ent('amsa', 'sensor', 'drying_temperature', 'amsa_dt', 65);
   tray('amsa', 1, 'amsa', 'PETG', { material: 'PETG', color: '#0ACC38', tray_id: 0 });
   tray('amsa', 2, 'amsa', 'ABS', { material: 'ABS', color: '#FFFFFF', remaining: 100, tray_id: 1 });
   tray('amsa', 3, 'amsa', 'PLA-CF', { material: 'PLA-CF', color: '#000000', remaining: 75, tray_id: 2 });
   tray('amsa', 4, 'amsa', 'ABS-GF', { material: 'ABS-GF', color: '#000000', tray_id: 3 });
   dev('amsb', 'Alpha H2C AMS B', 'AMS 2 Pro', 'alpha');
   ent('amsb', 'sensor', 'ams_humidity', 'amsb_h', 6); ent('amsb', 'sensor', 'ams_temperature', 'amsb_t', 45);
-  ent('amsb', 'binary_sensor', 'ams_drying', 'amsb_dry', 'off');
+  ent('amsb', 'binary_sensor', 'ams_drying', 'amsb_dry', 'off', { max_temperature: 65, remote_start: true, while_printing: true });
   tray('amsb', 1, 'amsb', 'PLA Basic', { material: 'PLA', color: '#FFFFFF', remaining: 100, tray_id: 4 });
   tray('amsb', 2, 'amsb', 'PLA Basic', { material: 'PLA', color: '#EC008C', remaining: 62, tray_id: 5 });
   tray('amsb', 3, 'amsb', 'PLA Basic', { material: 'PLA', color: '#0086D6', remaining: 100, tray_id: 6 });
@@ -88,7 +89,7 @@ function build(statusAlpha) {
     .forEach(([id, letter, name, color, trayId, h, temp]) => {
       dev(id, `Alpha H2C AMS HT ${letter}`, 'AMS HT', 'alpha');
       ent(id, 'sensor', 'ams_humidity', `${id}_h`, h); ent(id, 'sensor', 'ams_temperature', `${id}_t`, temp);
-      ent(id, 'binary_sensor', 'ams_drying', `${id}_dry`, 'off');
+      ent(id, 'binary_sensor', 'ams_drying', `${id}_dry`, 'off', { max_temperature: 85, remote_start: true, while_printing: true });
       tray(id, 1, id, name, name === 'empty' ? { tray_id: trayId } : { material: name, color, tray_id: trayId });
     });
 
@@ -105,7 +106,9 @@ function build(statusAlpha) {
   ent('beta', 'button', 'pause', 'beta_pause', 'unknown'); ent('beta', 'button', 'stop', 'beta_stop', 'unknown');
   ent('beta', 'button', 'plate_cleared', 'beta_cleared', 'unknown');
   ent('beta', 'sensor', 'external_spool', 'beta_ext', 'empty', { empty: true, tray_id: 254 });
-  dev('pams', 'Beta P1S AMS A', 'AMS', 'beta');
+  dev('pams', 'Beta P1S AMS A', 'AMS 2 Pro', 'beta');
+  // A P1S starts drying only from its own screen: the button stays, the dialog says why.
+  ent('pams', 'binary_sensor', 'ams_drying', 'pams_dry', 'off', { max_temperature: 65, remote_start: false, while_printing: false });
   ent('pams', 'sensor', 'ams_humidity', 'pams_h', 30); ent('pams', 'sensor', 'ams_temperature', 'pams_t', 28);
   tray('pams', 1, 'pams', 'PLA Tough+', { material: 'PLA', color: '#F4D53F', tray_id: 0 });
   tray('pams', 2, 'pams', 'PETG', { material: 'PETG', color: '#000000', tray_id: 1 });

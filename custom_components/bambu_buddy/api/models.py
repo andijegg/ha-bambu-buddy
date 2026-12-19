@@ -378,6 +378,9 @@ class PrinterState:
     ams_filament_backup: bool | None = None
     supports_chamber_heater: bool = False
     supports_drying: bool = False
+    # P1P and P1S: the AMS dries, but the printer starts it only from its own screen.
+    drying_screen_only: bool = False
+    drying_while_printing: bool = False
     has_exhaust_fan: bool = False
     timelapse: bool | None = None
     sdcard: bool | None = None
@@ -450,6 +453,8 @@ class PrinterState:
             ams_filament_backup=_bool(data.get("ams_filament_backup")),
             supports_chamber_heater=bool(data.get("supports_chamber_heater")),
             supports_drying=bool(data.get("supports_drying")),
+            drying_screen_only=bool(data.get("drying_screen_only")),
+            drying_while_printing=bool(data.get("supports_drying_while_printing")),
             has_exhaust_fan=bool(data.get("exhaust_fan_present")),
             timelapse=_bool(data.get("timelapse")),
             sdcard=_bool(data.get("sdcard")),

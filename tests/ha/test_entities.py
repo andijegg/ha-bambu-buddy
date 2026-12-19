@@ -269,6 +269,10 @@ async def test_ams_units(hass: HomeAssistant, setup) -> None:
     assert hass.states.get("sensor.alpha_h2c_ams_ht_a_slot_2") is None
     assert state(hass, "sensor.alpha_h2c_ams_ht_c_slot_1") == "empty"
     assert state(hass, "binary_sensor.alpha_h2c_ams_ht_c_drying") == STATE_OFF
+    # What the card's drying dialog reads: the unit's limit and whether the start works from afar.
+    assert attributes(hass, "binary_sensor.alpha_h2c_ams_a_drying")["max_temperature"] == 65
+    assert attributes(hass, "binary_sensor.alpha_h2c_ams_ht_c_drying")["max_temperature"] == 85
+    assert attributes(hass, "binary_sensor.alpha_h2c_ams_a_drying")["remote_start"] is True
     # Beta's plain AMS cannot dry; Gamma's AMS Lite has no climate sensor.
     assert state(hass, "sensor.beta_p1s_ams_a_humidity") == "30"
     assert hass.states.get("binary_sensor.beta_p1s_ams_a_drying") is None

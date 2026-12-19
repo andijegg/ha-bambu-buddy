@@ -53,6 +53,24 @@ def test_h2c_external_spools(raw_h2c) -> None:
     assert right.exists and right.material == "TPU"
 
 
+def test_drying_from_the_screen_only() -> None:
+    """A P1S with an AMS 2 Pro dries, but only when started at the printer."""
+    p1s = PrinterState.from_api(
+        {
+            "id": 2,
+            "connected": True,
+            "supports_drying": False,
+            "drying_screen_only": True,
+            "ams": [{"id": 0, "ams_type": 3}],
+        }
+    )
+    assert p1s.drying_screen_only and not p1s.supports_drying and not p1s.drying_while_printing
+    h2c = PrinterState.from_api(
+        {"id": 1, "connected": True, "supports_drying": True, "supports_drying_while_printing": True}
+    )
+    assert h2c.drying_while_printing and not h2c.drying_screen_only
+
+
 def test_p1s_and_a1mini(raw_p1s, raw_a1mini) -> None:
     p1s = PrinterState.from_api(raw_p1s)
     assert p1s.gcode_state == "FINISH" and p1s.progress == 100.0
@@ -88,8 +106,24 @@ def test_key_info() -> None:
 
 def test_ams_lite_on_a2l() -> None:
     """The A2L reports its AMS Lite as type 5 (A1 and A1 mini: 2). Both are an AMS Lite."""
-    a2l = PrinterState.from_api({"id": 4, "connected": True, "supports_drying": True, "ams": [
-        {"id": 6, "humidity": 0, "temp": 0.0, "is_ams_ht": False, "module_type": "ams_f1", "ams_type": 5, "tray": []}]})
+    a2l = PrinterState.from_api(
+        {
+            "id": 4,
+            "connected": True,
+            "supports_drying": True,
+            "ams": [
+                {
+                    "id": 6,
+                    "humidity": 0,
+                    "temp": 0.0,
+                    "is_ams_ht": False,
+                    "module_type": "ams_f1",
+                    "ams_type": 5,
+                    "tray": [],
+                }
+            ],
+        }
+    )
     a1 = PrinterState.from_api({"id": 3, "connected": True, "ams": [{"id": 0, "ams_type": 2, "tray": []}]})
     pro = PrinterState.from_api({"id": 2, "connected": True, "ams": [{"id": 0, "ams_type": 3, "tray": []}]})
     assert a2l.ams[0].model == "AMS Lite" and a2l.ams[0].is_lite

@@ -372,13 +372,17 @@ AMS_SENSORS: tuple[BambuAmsSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfTime.MINUTES,
         value_fn=lambda unit: unit.drying_minutes_left,
         attributes_fn=lambda unit: {"filament": unit.drying_filament},
-        exists_fn=lambda unit, data: data.state.supports_drying and unit.ams_type in (3, 4),
+        exists_fn=lambda unit, data: (
+            (data.state.supports_drying or data.state.drying_screen_only) and unit.ams_type in (3, 4)
+        ),
     ),
     BambuAmsSensorDescription(
         key="drying_temperature",
         translation_key="drying_temperature",
         value_fn=lambda unit: unit.drying_target_temperature,
-        exists_fn=lambda unit, data: data.state.supports_drying and unit.ams_type in (3, 4),
+        exists_fn=lambda unit, data: (
+            (data.state.supports_drying or data.state.drying_screen_only) and unit.ams_type in (3, 4)
+        ),
         **_TEMPERATURE,
     ),
     BambuAmsSensorDescription(

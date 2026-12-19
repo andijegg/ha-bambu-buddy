@@ -15,6 +15,11 @@ const TEXT = {
     bed: 'Bed', chamber: 'Chamber', pause: 'Pause', resume: 'Resume', stop: 'Stop', light: 'Light',
     plate_cleared: 'Plate cleared', clear_plate: 'Take the print off the plate, then tap "Plate cleared".',
     stop_title: 'Stop the print?', stop_text: 'The print cannot be continued afterwards.', cancel: 'Cancel',
+    dry: 'Dry', dry_title: 'Dry', dry_filament: 'Filament', dry_temperature: 'Temperature', dry_duration: 'Duration',
+    dry_rotate: 'Rotate the spool', dry_start: 'Start drying', dry_stop: 'Stop drying', dry_close: 'Close',
+    dry_running: 'Drying at', dry_running_plain: 'Drying', dry_left: 'left',
+    dry_screen_only: 'This printer starts drying only from its own screen; it does not take the command from afar. A drying that is running shows up here with its temperature and the time left.',
+    dry_not_while_printing: 'This printer does not dry while it prints.',
     empty: 'Empty', drying: 'Drying', external: 'External', external_left: 'Ext. left', external_right: 'Ext. right',
     camera: 'Camera', cover: 'Cover', messages: 'messages', message: 'message', min: 'min', h: 'h',
     editor_printer: 'Printer', editor_show: 'Show', editor_show_printer: 'Printer',
@@ -31,6 +36,11 @@ const TEXT = {
     bed: 'Bett', chamber: 'Kammer', pause: 'Pause', resume: 'Weiter', stop: 'Stopp', light: 'Licht',
     plate_cleared: 'Platte frei', clear_plate: 'Nimm den Druck von der Platte und tipp dann auf „Platte frei“.',
     stop_title: 'Druck stoppen?', stop_text: 'Der Druck lässt sich danach nicht fortsetzen.', cancel: 'Abbrechen',
+    dry: 'Trocknen', dry_title: 'trocknen', dry_filament: 'Filament', dry_temperature: 'Temperatur', dry_duration: 'Dauer',
+    dry_rotate: 'Spule beim Trocknen drehen', dry_start: 'Trocknung starten', dry_stop: 'Trocknung beenden',
+    dry_close: 'Schließen', dry_running: 'Trocknet bei', dry_running_plain: 'Trocknet', dry_left: 'noch',
+    dry_screen_only: 'Dieser Drucker startet die Trocknung nur an seinem eigenen Bildschirm, aus der Ferne nimmt er den Befehl nicht an. Eine laufende Trocknung erscheint hier mit Temperatur und Restzeit.',
+    dry_not_while_printing: 'Während eines Drucks trocknet dieser Drucker nicht.',
     empty: 'Leer', drying: 'Trocknet', external: 'Extern', external_left: 'Ext. links', external_right: 'Ext. rechts',
     camera: 'Kamera', cover: 'Titelbild', messages: 'Meldungen', message: 'Meldung', min: 'min', h: 'h',
     editor_printer: 'Drucker', editor_show: 'Anzeigen', editor_show_printer: 'Drucker',
@@ -136,9 +146,15 @@ button.act.go{background:var(--b-green);color:#fff}
 .unit{background:var(--b-field);border-radius:12px;padding:10px 12px}
 .unit header{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--b-dim);margin-bottom:9px}
 .unit header b{color:var(--b-text);font-weight:650;font-size:13px}
-.unit header .right{margin-left:auto;display:flex;gap:10px;font-variant-numeric:tabular-nums}
+.unit header .right{margin-left:auto;display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
 .unit header .dry{color:#6cb6ff;display:flex;align-items:center;gap:3px}
 .unit header .dry svg{width:12px;height:12px;fill:currentColor}
+.unit button.drybtn{border:0;border-radius:999px;background:var(--b-card);color:var(--b-text);font:inherit;font-size:12px;
+  font-weight:600;padding:5px 10px;min-height:28px;cursor:pointer;display:flex;align-items:center;gap:4px;
+  -webkit-tap-highlight-color:transparent;white-space:nowrap}
+.unit button.drybtn svg{width:12px;height:12px;fill:currentColor}
+.unit button.drybtn.on{color:#6cb6ff}
+.unit button.drybtn.wide{width:100%;justify-content:center;margin-top:8px}
 .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .slots.one{grid-template-columns:1fr}
 .slot{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:6px 2px;border-radius:10px;
@@ -168,6 +184,21 @@ button.act.go{background:var(--b-green);color:#fff}
 .ask button{min-height:48px;border-radius:12px;border:0;background:var(--b-field);color:var(--b-text);font:inherit;font-size:15px;
   font-weight:600;cursor:pointer}
 .ask button.yes{background:var(--b-red);color:#fff}
+.ask .dryer{max-width:400px}
+.ask .dryer h3{margin-bottom:14px}
+.ask .dryer section{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.ask .dryer section button{min-height:36px;padding:0 12px;font-size:13.5px;border-radius:10px}
+.ask .dryer section button.sel{background:var(--b-green);color:#fff}
+.ask .dryer label{display:block;font-size:14px;color:var(--b-dim);margin-bottom:14px}
+.ask .dryer label output{float:right;color:var(--b-text);font-weight:650;font-variant-numeric:tabular-nums}
+.ask .dryer input[type=range]{display:block;width:100%;margin:10px 0 0;accent-color:var(--b-green);height:28px}
+.ask .dryer label.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.ask .dryer label.tog input{width:22px;height:22px;accent-color:var(--b-green);flex:none}
+.ask .dryer p.err{color:var(--b-red-text);margin-bottom:14px}
+.ask .dryer p.now{color:#6cb6ff;font-size:15px}
+.ask .dryer nav.one{grid-template-columns:1fr}
+.ask button.go{background:var(--b-green);color:#fff}
+.ask button[disabled]{opacity:.4;cursor:default}
 @media (prefers-reduced-motion:reduce){.bar i,button.act{transition:none}}
 `;
 
@@ -180,6 +211,12 @@ function esc(value) {
   return String(value === null || value === undefined ? '' : value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+/* What a filament wants: degrees and hours. The same table as the iOS app and the display. */
+const DRY_PRESETS = [
+  ['PLA', 45, 8], ['PETG', 65, 8], ['ABS', 80, 8], ['ASA', 80, 8], ['TPU', 65, 8], ['PA', 80, 12], ['PC', 80, 8],
+  ['PLA-CF', 55, 8], ['PETG-CF', 65, 8], ['PA-CF', 80, 12], ['PVA', 55, 12],
+];
 
 function svg(name) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
@@ -251,6 +288,8 @@ class BambuCard extends HTMLElement {
     this.attachShadow({ mode: 'open' });
     this._view = 'cover';
     this._asking = false;
+    this._dry = null;
+    this._drySignature = '';
     this._signature = '';
   }
 
@@ -322,10 +361,12 @@ class BambuCard extends HTMLElement {
     // Redraw only when something shown has changed: a camera picture keeps loading, a tap is not lost.
     const watched = [...Object.values(map), ...units.flatMap((unit) => Object.values(entitiesOf(hass, unit.id)))];
     const signature = JSON.stringify([
-      config, this._view, this._asking, t === TEXT.de,
+      config, this._view, this._asking, this._dry && [this._dry.unit, this._dry.filament, this._dry.busy, this._dry.error],
+      t === TEXT.de,
       watched.map((id) => {
         const s = hass.states[id];
-        return s ? [s.state, s.attributes.color, s.attributes.remaining, s.attributes.entity_picture] : null;
+        return s ? [s.state, s.attributes.color, s.attributes.remaining, s.attributes.entity_picture,
+          s.attributes.remote_start, s.attributes.max_temperature] : null;
       }),
     ]);
     if (signature === this._signature) return;
@@ -338,8 +379,16 @@ class BambuCard extends HTMLElement {
     const inner = config.show_printer
       ? this._printer(t, device, map, value, online).replace('<!--filament-->', filament)
       : (filament ? `<div class="body">${filament}</div>` : `<div class="empty-card">${esc(t.editor_no_ams)}</div>`);
-    root.innerHTML = `<style>${STYLE}</style><div class="card">${inner}</div>${this._asking ? this._question(t) : ''}`;
+    // The printer's values change all the time. The open drying dialog is carried over a redraw untouched as long
+    // as nothing it shows has changed, or a slider would be torn from under the finger.
+    const drySignature = this._drySig(value);
+    const kept = this._dry && drySignature === this._drySignature ? root.querySelector('.ask.drying') : null;
+    if (kept) kept.remove();
+    this._drySignature = drySignature;
+    root.innerHTML = `<style>${STYLE}</style><div class="card">${inner}</div>${this._asking ? this._question(t) : ''}${
+      this._dry && !kept ? this._dryer(t, value) : ''}`;
     this._wire(map);
+    if (kept) root.appendChild(kept);
   }
 
   _printer(t, device, map, value, online) {
@@ -487,11 +536,18 @@ class BambuCard extends HTMLElement {
       const printer = (hass.devices || {})[this._config.printer];
       const full = deviceName(unit);
       const name = printer && full.startsWith(`${deviceName(printer)} `) ? full.slice(deviceName(printer).length + 1) : full;
+      // Every unit that can dry gets the button: it opens the settings, or the running drying with its stop.
+      const canDry = Boolean(own['binary_sensor.ams_drying']) && online;
+      const single = slots.length === 1;
+      const dryButton = canDry ? `<button class="drybtn${drying ? ' on' : ''}${single ? ' wide' : ''}" data-do="dry" data-unit="${
+        esc(unit.id)}" data-name="${esc(name)}">${svg('drop')}${
+        esc(drying ? (dryLeft !== null ? duration(dryLeft, t) : t.drying) : t.dry)}</button>` : '';
       const html = `<div class="unit"><header><b>${esc(name)}</b><span class="right">${
-        drying ? `<span class="dry">${svg('drop')}${esc(dryLeft !== null ? duration(dryLeft, t) : t.drying)}</span>` : ''}${
+        drying && !canDry ? `<span class="dry">${svg('drop')}${esc(dryLeft !== null ? duration(dryLeft, t) : t.drying)}</span>` : ''}${
         humidity !== null ? `<span>${Math.round(humidity)} %</span>` : ''}${
-        temperature !== null ? `<span>${Math.round(temperature)}°</span>` : ''}</span></header>
-        <div class="slots${slots.length === 1 ? ' one' : ''}">${slots.map((slot) => this._slot(t, slot)).join('')}</div></div>`;
+        temperature !== null ? `<span>${Math.round(temperature)}°</span>` : ''}${single ? '' : dryButton}</span></header>
+        <div class="slots${single ? ' one' : ''}">${slots.map((slot) => this._slot(t, slot)).join('')}</div>${
+        single ? dryButton : ''}</div>`;
       (slots.length === 1 ? small : big).push(html);
     }
     if (this._config.external_spools && online) {
@@ -514,6 +570,79 @@ class BambuCard extends HTMLElement {
       esc(t.stop)}</button></nav></div></div>`;
   }
 
+  /* The drying dialog of one AMS unit: what it dries, how hot, how long. As the printer's own screen offers it. */
+  _dryOpen(unitId, name) {
+    const hass = this._hass;
+    const own = entitiesOf(hass, unitId);
+    const sensor = hass.states[own['binary_sensor.ams_drying']] || { attributes: {} };
+    const max = Number(sensor.attributes.max_temperature) || 65;
+    const loaded = ['tray_1', 'tray_2', 'tray_3', 'tray_4'].map((key) => hass.states[own[`sensor.${key}`]])
+      .filter((s) => s && s.attributes.empty !== true).map((s) => String(s.attributes.material || s.state).toUpperCase())[0] || '';
+    let index = DRY_PRESETS.findIndex((preset) => preset[0] === loaded);
+    if (index < 0) index = DRY_PRESETS.findIndex((preset) => loaded.startsWith(preset[0]));
+    if (index < 0) index = 0;
+    this._dry = {
+      unit: unitId, name, max, filament: index, temperature: Math.min(DRY_PRESETS[index][1], max),
+      hours: DRY_PRESETS[index][2], rotate: false, busy: false, error: '',
+    };
+  }
+
+  _drySig(printerState) {
+    const d = this._dry;
+    if (!d) return '';
+    const own = entitiesOf(this._hass, d.unit);
+    const of = (key) => { const s = this._hass.states[own[key]]; return s ? [s.state, s.attributes.remote_start] : null; };
+    return JSON.stringify([d.unit, d.filament, d.busy, d.error, printerState, of('binary_sensor.ams_drying'),
+      of('sensor.drying_remaining_time'), of('sensor.drying_temperature')]);
+  }
+
+  _dryer(t, printerState) {
+    const hass = this._hass;
+    const d = this._dry;
+    const own = entitiesOf(hass, d.unit);
+    const sensor = hass.states[own['binary_sensor.ams_drying']] || { state: 'off', attributes: {} };
+    const title = t === TEXT.de ? `${d.name} ${t.dry_title}` : `${t.dry_title} ${d.name}`;
+    const close = `<button data-do="dry-close">${esc(t.dry_close)}</button>`;
+    const error = d.error ? `<p class="err">${esc(d.error)}</p>` : '';
+    const box = (inner) => `<div class="ask drying" data-do="dry-close"><div class="dryer" role="dialog" aria-modal="true" data-do=""><h3>${
+      esc(title)}</h3>${inner}</div></div>`;
+    const remote = sensor.attributes.remote_start !== false;
+    if (sensor.state === 'on') {
+      const left = number(hass.states[own['sensor.drying_remaining_time']]);
+      const target = number(hass.states[own['sensor.drying_temperature']]);
+      const line = `${target !== null ? `${t.dry_running} ${Math.round(target)} °C` : t.dry_running_plain}${
+        left !== null ? `, ${t.dry_left} ${duration(left, t)}` : ''}.`;
+      return box(`<p class="now">${esc(line)}</p>${remote ? '' : `<p>${esc(t.dry_screen_only)}</p>`}${error}<nav${
+        remote ? '' : ' class="one"'}>${close}${remote ? `<button class="yes" data-do="dry-stop"${d.busy ? ' disabled' : ''}>${
+        esc(t.dry_stop)}</button>` : ''}</nav>`);
+    }
+    if (!remote) return box(`<p>${esc(t.dry_screen_only)}</p><nav class="one">${close}</nav>`);
+    const blocked = (printerState === 'printing' || printerState === 'preparing' || printerState === 'paused')
+      && sensor.attributes.while_printing === false;
+    return box(`<section>${DRY_PRESETS.map((preset, i) => `<button data-do="dry-filament" data-index="${i}"${
+      i === d.filament ? ' class="sel"' : ''}>${esc(preset[0])}</button>`).join('')}</section>
+      <label>${esc(t.dry_temperature)}<output data-out="temperature">${d.temperature} °C</output>
+        <input type="range" min="45" max="${d.max}" step="5" value="${d.temperature}" data-dry="temperature"></label>
+      <label>${esc(t.dry_duration)}<output data-out="hours">${d.hours} ${esc(t.h)}</output>
+        <input type="range" min="1" max="24" step="1" value="${d.hours}" data-dry="hours"></label>
+      <label class="tog">${esc(t.dry_rotate)}<input type="checkbox" data-dry="rotate"${d.rotate ? ' checked' : ''}></label>
+      ${blocked ? `<p>${esc(t.dry_not_while_printing)}</p>` : ''}${error}<nav>${close}<button class="go" data-do="dry-start"${
+      d.busy || blocked ? ' disabled' : ''}>${esc(t.dry_start)}</button></nav>`);
+  }
+
+  _dryCall(domain, service, data) {
+    const d = this._dry;
+    d.busy = true;
+    d.error = '';
+    const done = (error) => {
+      if (this._dry !== d) return;
+      if (error) { d.busy = false; d.error = (error && error.message) || String(error); } else this._dry = null;
+      this._signature = '';
+      this._render();
+    };
+    Promise.resolve(this._hass.callService(domain, service, data)).then(() => done(null), done);
+  }
+
   _press(map, key) {
     const entityId = map[`button.${key}`];
     if (entityId) this._hass.callService('button', 'press', { entity_id: entityId });
@@ -529,6 +658,19 @@ class BambuCard extends HTMLElement {
         if (action === 'swap') this._view = this._view === 'camera' ? 'cover' : 'camera';
         else if (action === 'ask') this._asking = true;
         else if (action === 'no') this._asking = false;
+        else if (action === 'dry') this._dryOpen(element.dataset.unit, element.dataset.name);
+        else if (action === 'dry-close') this._dry = null;
+        else if (action === 'dry-filament' && this._dry) {
+          const preset = DRY_PRESETS[Number(element.dataset.index)];
+          Object.assign(this._dry, { filament: Number(element.dataset.index),
+            temperature: Math.min(preset[1], this._dry.max), hours: preset[2] });
+        } else if (action === 'dry-start' && this._dry && !this._dry.busy) {
+          const d = this._dry;
+          this._dryCall(PLATFORM, 'start_drying', { device_id: d.unit, temperature: d.temperature, duration: d.hours,
+            filament: DRY_PRESETS[d.filament][0], rotate_tray: d.rotate });
+        } else if (action === 'dry-stop' && this._dry && !this._dry.busy) {
+          this._dryCall(PLATFORM, 'stop_drying', { device_id: this._dry.unit });
+        }
         else if (action === 'stop') { this._asking = false; this._press(map, 'stop'); }
         else if (action === 'pause' || action === 'resume') this._press(map, action);
         else if (action === 'plate') this._press(map, 'plate_cleared');
@@ -537,6 +679,18 @@ class BambuCard extends HTMLElement {
         }
         this._signature = '';
         this._render();
+      });
+    }
+    // Sliders and the tick write straight into the dialog's state: a redraw would take the slider from the finger.
+    for (const element of this.shadowRoot.querySelectorAll('[data-dry]')) {
+      element.addEventListener('click', (event) => event.stopPropagation());
+      element.addEventListener('input', () => {
+        if (!this._dry) return;
+        const key = element.dataset.dry;
+        if (key === 'rotate') { this._dry.rotate = element.checked; return; }
+        this._dry[key] = Number(element.value);
+        const out = this.shadowRoot.querySelector(`[data-out="${key}"]`);
+        if (out) out.textContent = key === 'temperature' ? `${element.value} °C` : `${element.value} ${out.textContent.split(' ').pop()}`;
       });
     }
   }

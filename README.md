@@ -55,7 +55,8 @@ Per printer:
 - Camera, cover image, the event "Print", firmware.
 
 Per AMS: humidity, temperature, slot 1 to 4 (type, colour, remaining), active, drying, drying time left, drying
-temperature, connected nozzle, button "Stop drying".
+temperature, connected nozzle, button "Stop drying". The drying sensor carries `max_temperature`, `remote_start`
+and `while_printing`.
 
 On the Bambuddy device: prints, successful, failed and cancelled prints, print time, filament used, queue, Bambu
 account, update.
@@ -146,6 +147,11 @@ theme: app                # leave out: colours of the dashboard; app: a dark loo
 ```
 
 The editor fills this in. The card finds its entities through the device, not through entity ids.
+
+Every AMS 2 Pro and AMS HT carries a "Dry" button. It opens the settings the printer's own screen offers: filament,
+temperature (up to 65 °C in an AMS 2 Pro, 85 °C in an AMS HT), duration and whether the spool turns. While a unit
+dries, the button shows the time left and opens the stop. A P1P or P1S starts drying only from its own screen; there
+the button says so and still shows a drying that runs.
 
 Preview with sample data: `python3 -m http.server 8765 --directory .`, then
 `http://localhost:8765/tests/karte/demo.html`.
