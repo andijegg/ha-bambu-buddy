@@ -15,6 +15,8 @@ from pytest_homeassistant_custom_component.common import async_capture_events, a
 from custom_components.bambu_buddy.api import BambuAuthError, BambuConnectionError
 from custom_components.bambu_buddy.const import DOMAIN, EVENT_BAMBU
 
+from .conftest import RECORDED_AT
+
 HMS = [{"code": "0x8010", "full_code": "0700_8010", "severity": 2, "description": "AMS assist motor overloaded"}]
 SERVER = "bambuddy_192_0_2_10"
 
@@ -457,3 +459,12 @@ async def test_ams_without_its_serial_is_no_second_device(hass: HomeAssistant, s
         if device.name == "Alpha H2C AMS HT C"
     ]
     assert len(named) == 1
+
+
+async def test_camera_with_recording_off(hass: HomeAssistant, entry, bambuddy, freezer) -> None:
+    """Bambuddy's `ipcam` is the printer's recording setting: off, the camera still streams."""
+    bambuddy.statuses_raw[2]["ipcam"] = False
+    freezer.move_to(RECORDED_AT)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("camera.beta_p1s_camera") is not None

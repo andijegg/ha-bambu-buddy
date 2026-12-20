@@ -29,9 +29,9 @@ async def async_setup_entry(
         return
     async_add_entities(
         BambuCamera(coordinator, printer_id)
-        for printer_id, data in coordinator.data.items()
-        # `ipcam` false: the printer has no camera, or it is turned off there.
-        if data.state.raw.get("ipcam", True) is not False
+        # Not `ipcam`: in Bambuddy it is the printer's camera recording setting
+        # (`ipcam_record`), not live view. With recording off the camera still streams.
+        for printer_id in coordinator.data
     )
 
 
