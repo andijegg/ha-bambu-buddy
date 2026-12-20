@@ -27,6 +27,7 @@
       "resume": { "default": "mdi:play" },
       "stop": { "default": "mdi:stop" },
       "plate_cleared": { "default": "mdi:check-circle-outline" },
+      "next_plate": { "default": "mdi:skip-next-circle-outline" },
       "clear_hms": { "default": "mdi:message-off-outline" },
       "refresh": { "default": "mdi:refresh" },
       "stop_drying": { "default": "mdi:water-off" }

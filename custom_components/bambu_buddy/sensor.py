@@ -490,6 +490,7 @@ def _queue_item(item: Any) -> dict[str, Any]:
         "scheduled": item.scheduled,
         "waiting_reason": item.waiting_reason,
         "manual_start": item.manual_start,
+        "plate": item.plate,
     }
 
 

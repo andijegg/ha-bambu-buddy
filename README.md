@@ -49,7 +49,7 @@ Per printer:
   right with two nozzles), nozzle type and diameter, active filament, external spool(s), nozzle rack, maintenance,
   print hours, queue, Wi-Fi signal, HMS messages.
 - Binary sensors: printing, connection, door, plate needs clearing, HMS messages, timelapse.
-- Buttons: pause, resume, stop, plate cleared, clear HMS messages, refresh status.
+- Buttons: pause, resume, stop, plate cleared, print next plate, clear HMS messages, refresh status.
 - Chamber light, fans, target temperatures, print speed, air duct mode, active nozzle.
 - Switches: the printer's detections, AMS backup spool.
 - Camera, cover image, the event "Print", firmware.
@@ -152,6 +152,13 @@ Every AMS 2 Pro and AMS HT carries a "Dry" button. It opens the settings the pri
 temperature (up to 65 °C in an AMS 2 Pro, 85 °C in an AMS HT), duration and whether the spool turns. While a unit
 dries, the button shows the time left and opens the stop. A P1P or P1S starts drying only from its own screen; there
 the button says so and still shows a drying that runs.
+
+A job with several plates prints its first plate at once; every further plate waits in Bambuddy's queue for a start
+by hand (`manual_start`). The button "Print next plate" starts the next one, and the card shows it as "Print plate N"
+with a question first, because the plate must be empty. If Bambuddy still counts the last print as on the plate, the
+button reports the plate cleared before it starts. It is unavailable while nothing waits, while a print runs, and
+while a job that was just released has not started yet, so that a second press cannot send the plate after next onto
+a full bed. Its attributes carry `item_id`, `name`, `plate` and `waiting`.
 
 Preview with sample data: `python3 -m http.server 8765 --directory .`, then
 `http://localhost:8765/tests/karte/demo.html`.

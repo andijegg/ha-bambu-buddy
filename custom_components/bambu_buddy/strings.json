@@ -546,6 +546,9 @@
       "plate_cleared": {
         "name": "Plate cleared"
       },
+      "next_plate": {
+        "name": "Print next plate"
+      },
       "clear_hms": {
         "name": "Clear HMS messages"
       },
@@ -707,6 +710,12 @@
     },
     "job_running": {
       "message": "This does not work during a print."
+    },
+    "no_plate_waiting": {
+      "message": "No plate is waiting for this printer."
+    },
+    "plate_handover": {
+      "message": "The previous plate is still being handed to the printer."
     },
     "laser_mode": {
       "message": "The printer sets this mode itself."

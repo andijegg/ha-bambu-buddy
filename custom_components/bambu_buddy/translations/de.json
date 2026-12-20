@@ -546,6 +546,9 @@
       "plate_cleared": {
         "name": "Platte frei"
       },
+      "next_plate": {
+        "name": "Nächste Platte drucken"
+      },
       "clear_hms": {
         "name": "HMS-Meldungen löschen"
       },
@@ -707,6 +710,12 @@
     },
     "job_running": {
       "message": "Das geht nicht während eines Drucks."
+    },
+    "no_plate_waiting": {
+      "message": "Für diesen Drucker wartet keine Platte."
+    },
+    "plate_handover": {
+      "message": "Die vorige Platte wird gerade an den Drucker übergeben."
     },
     "laser_mode": {
       "message": "Diesen Modus stellt der Drucker selbst ein."

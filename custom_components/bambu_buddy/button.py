@@ -1,9 +1,11 @@
-"""Buttons: pause, resume, stop, plate cleared, messages, refresh, drying."""
+"""Buttons: pause, resume, stop, plate cleared, next plate, messages, refresh, drying."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.const import EntityCategory
@@ -13,8 +15,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api import BambuClient
 from .const import DOMAIN, PERMISSION_CONTROL
-from .coordinator import BambuConfigEntry, BambuCoordinator, PrinterData
-from .entity import BambuAmsEntity, BambuPrinterEntity
+from .coordinator import BambuConfigEntry, BambuCoordinator, PrinterData, plates_by_hand
+from .entity import BambuAmsEntity, BambuPrinterEntity, BambuServerEntity
+
+# After a plate was started from here the printer counts as taken for this long,
+# until its status shows the print.
+_HANDOVER_SECONDS = 120
 
 PARALLEL_UPDATES = 1
 
@@ -74,6 +80,8 @@ async def async_setup_entry(
     for printer_id, data in coordinator.data.items():
         entities.extend(BambuButton(coordinator, printer_id, description) for description in BUTTONS)
         entities.append(BambuPlateCleared(coordinator, printer_id))
+        if coordinator.server.data.queue is not None:
+            entities.append(BambuNextPlate(coordinator, printer_id))
         if coordinator.plate_ai:
             entities.append(BambuCheckPlate(coordinator, printer_id))
         entities.extend(
@@ -115,6 +123,69 @@ class BambuPlateCleared(BambuPrinterEntity, ButtonEntity):
         if self.printer.state.awaiting_plate_clear:
             await self.coordinator.async_command(self.coordinator.client.clear_plate(self._printer_id))
         await self.coordinator.async_acknowledge(self._printer_id)
+
+
+class BambuNextPlate(BambuServerEntity, ButtonEntity):
+    """Starts the next plate of a job with several plates. The apps queue only
+    the first plate to print at once; every further one waits in Bambuddy's
+    queue for a start by hand. Pressing this says the plate is empty.
+
+    Unavailable while nothing waits, and while a released job is still on its
+    way to the printer."""
+
+    _attr_translation_key = "next_plate"
+
+    def __init__(self, coordinator: BambuCoordinator, printer_id: int) -> None:
+        super().__init__(coordinator, "next_plate", printer_id)
+        self._started: float | None = None
+
+    @property
+    def _handing_over(self) -> bool:
+        return self._started is not None and time.monotonic() - self._started < _HANDOVER_SECONDS
+
+    @property
+    def available(self) -> bool:
+        return (
+            super().available
+            and self._printer_id in self.printers.data
+            and not self._handing_over
+            and bool(self.server.by_hand(self._printer_id))
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        waiting = self.server.by_hand(self._printer_id)
+        if not waiting:
+            return {}
+        return {"item_id": waiting[0].id, "name": waiting[0].name, "plate": waiting[0].plate, "waiting": len(waiting)}
+
+    async def async_press(self) -> None:
+        printers = self.printers
+        printer = printers.data[self._printer_id]
+        if printer.snapshot.active:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="job_running")
+        if self._handing_over:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="plate_handover")
+        # Read now, not from the last poll: another app may have started or cancelled the plate since.
+        queue = await printers.async_command(printers.client.queue())
+        waiting = plates_by_hand(queue, self._printer_id)
+        if not waiting:
+            await self.coordinator.async_request_refresh()
+            pending = any(
+                item.printer_id == self._printer_id and not item.manual_start
+                for item in queue
+                if item.status in ("pending", "waiting", "scheduled")
+            )
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="plate_handover" if pending else "no_plate_waiting"
+            )
+        if printer.state.awaiting_plate_clear:
+            await printers.async_command(printers.client.clear_plate(self._printer_id))
+        await printers.async_command(printers.client.queue_start(waiting[0].id))
+        self._started = time.monotonic()
+        self.async_write_ha_state()
+        await printers.async_acknowledge(self._printer_id)
+        await self.coordinator.async_request_refresh()
 
 
 class BambuCheckPlate(BambuPrinterEntity, ButtonEntity):

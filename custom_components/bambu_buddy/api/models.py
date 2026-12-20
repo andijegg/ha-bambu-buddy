@@ -594,6 +594,7 @@ class QueueItem:
     scheduled: datetime | None
     waiting_reason: str | None
     manual_start: bool
+    plate: int | None = None
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> QueueItem:
@@ -607,6 +608,7 @@ class QueueItem:
             scheduled=parse_time(data.get("scheduled_time")),
             waiting_reason=_str(data.get("waiting_reason")),
             manual_start=bool(data.get("manual_start")),
+            plate=_int(data.get("plate_id")),
         )
 
 

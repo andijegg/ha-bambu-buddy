@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -87,6 +87,17 @@ type BambuConfigEntry = ConfigEntry[BambuCoordinator]
 # The end time moves with every reading; below this it is left alone.
 _END_TIME_JITTER = timedelta(seconds=90)
 _QUEUE_WAITING = frozenset({"pending", "waiting", "scheduled"})
+
+
+def plates_by_hand(items: Iterable[QueueItem], printer_id: int) -> list[QueueItem]:
+    """The jobs of a printer that wait in Bambuddy's queue for a start by hand,
+    the next one first. Empty while a released job has not started yet: Bambuddy
+    is handing it to the printer, and a plate started now would follow it onto
+    a full bed."""
+    waiting = [item for item in items if item.printer_id == printer_id and item.status in _QUEUE_WAITING]
+    if any(not item.manual_start for item in waiting):
+        return []
+    return sorted(waiting, key=lambda item: (item.position if item.position is not None else 1 << 30, item.id))
 # Bambuddy's token lives 60 minutes.
 CAMERA_TOKEN_LIFE = timedelta(minutes=45)
 
@@ -120,6 +131,10 @@ class ServerData:
             for item in self.queue or ()
             if item.status in _QUEUE_WAITING and (printer_id is None or item.printer_id == printer_id)
         ]
+
+    def by_hand(self, printer_id: int) -> list[QueueItem]:
+        """The plates of a printer that wait for a start by hand."""
+        return plates_by_hand(self.queue or (), printer_id)
 
 
 class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):

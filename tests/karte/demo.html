@@ -105,6 +105,8 @@ function build(statusAlpha) {
   ent('beta', 'light', 'chamber_light', 'beta_light', 'off');
   ent('beta', 'button', 'pause', 'beta_pause', 'unknown'); ent('beta', 'button', 'stop', 'beta_stop', 'unknown');
   ent('beta', 'button', 'plate_cleared', 'beta_cleared', 'unknown');
+  // Plate 1 of a job with several plates is done: plate 2 waits in Bambuddy's queue for a start by hand.
+  ent('beta', 'button', 'next_plate', 'beta_next', 'unknown', { item_id: 21, name: 'Halter für Kabeltrommel', plate: 2, waiting: 2 });
   ent('beta', 'sensor', 'external_spool', 'beta_ext', 'empty', { empty: true, tray_id: 254 });
   dev('pams', 'Beta P1S AMS A', 'AMS 2 Pro', 'beta');
   // A P1S starts drying only from its own screen: the button stays, the dialog says why.

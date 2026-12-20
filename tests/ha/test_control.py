@@ -291,6 +291,71 @@ async def test_check_plate_button(hass: HomeAssistant, entry, bambuddy, freezer,
     assert error.value.translation_key == "no_plate_view"
 
 
+def _plate(item_id: int, plate: int, *, by_hand: bool = True) -> dict:
+    """A plate of a job with several plates in Bambuddy's queue, for Beta."""
+    return {
+        "id": item_id,
+        "printer_id": 2,
+        "status": "pending",
+        "position": plate,
+        "library_file_name": "Halter.gcode.3mf",
+        "plate_id": plate,
+        "manual_start": by_hand,
+    }
+
+
+async def refresh_server(hass: HomeAssistant, entry) -> None:
+    await entry.runtime_data.server.async_refresh()
+    await hass.async_block_till_done()
+
+
+async def test_next_plate(hass: HomeAssistant, setup, bambuddy) -> None:
+    """Beta has finished plate 1; plates 2 and 3 wait for a start by hand."""
+    assert hass.states.get("button.beta_p1s_print_next_plate").state == "unavailable"
+    bambuddy.queue_raw = [_plate(22, 3), _plate(21, 2)]
+    await refresh_server(hass, setup)
+    found = hass.states.get("button.beta_p1s_print_next_plate")
+    assert found.state != "unavailable"
+    assert (found.attributes["item_id"], found.attributes["plate"], found.attributes["waiting"]) == (21, 2, 2)
+
+    await call(hass, "button", "press", "button.beta_p1s_print_next_plate")
+    await hass.async_block_till_done()
+    # Bambuddy was waiting for the plate: it is told first, then plate 2 is started.
+    assert bambuddy.commands == [("clear_plate", (2,)), ("queue_start", (21,))]
+    assert hass.states.get("sensor.beta_p1s_print_status").state == "idle"
+    # Plate 3 is not offered while plate 2 is on its way to the printer.
+    assert hass.states.get("button.beta_p1s_print_next_plate").state == "unavailable"
+
+
+async def test_next_plate_started_somewhere_else(hass: HomeAssistant, setup, bambuddy) -> None:
+    bambuddy.queue_raw = [_plate(21, 2), _plate(22, 3)]
+    await refresh_server(hass, setup)
+    # The app has started plate 2 since the last poll: plate 3 must not follow it onto a full bed.
+    bambuddy.queue_raw = [_plate(21, 2, by_hand=False), _plate(22, 3)]
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, "button", "press", "button.beta_p1s_print_next_plate")
+    assert error.value.translation_key == "plate_handover"
+    assert bambuddy.commands == []
+
+    # And cancelled there: nothing left to start.
+    bambuddy.queue_raw = []
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, "button", "press", "button.beta_p1s_print_next_plate")
+    assert error.value.translation_key == "no_plate_waiting"
+    assert bambuddy.commands == []
+
+
+async def test_next_plate_not_during_a_print(hass: HomeAssistant, setup, bambuddy) -> None:
+    bambuddy.queue_raw = [_plate(21, 2)]
+    await refresh_server(hass, setup)
+    bambuddy.set_state(2, "RUNNING")
+    await refresh(hass, setup)
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, "button", "press", "button.beta_p1s_print_next_plate")
+    assert error.value.translation_key == "job_running"
+    assert bambuddy.commands == []
+
+
 async def test_plate_cleared_not_during_a_print(hass: HomeAssistant, setup, bambuddy) -> None:
     bambuddy.set_state(2, "RUNNING")
     await refresh(hass, setup)

@@ -15,6 +15,8 @@ const TEXT = {
     bed: 'Bed', chamber: 'Chamber', pause: 'Pause', resume: 'Resume', stop: 'Stop', light: 'Light',
     plate_cleared: 'Plate cleared', clear_plate: 'Take the print off the plate, then tap "Plate cleared".',
     stop_title: 'Stop the print?', stop_text: 'The print cannot be continued afterwards.', cancel: 'Cancel',
+    next_plate: 'Print next plate', plate_n: 'Print plate {n}', next_title: 'Print the next plate?',
+    plate_n_title: 'Print plate {n}?', next_text: 'The plate must be empty. The print starts at once.', print: 'Print',
     dry: 'Dry', dry_title: 'Dry', dry_filament: 'Filament', dry_temperature: 'Temperature', dry_duration: 'Duration',
     dry_rotate: 'Rotate the spool', dry_start: 'Start drying', dry_stop: 'Stop drying', dry_close: 'Close',
     dry_running: 'Drying at', dry_running_plain: 'Drying', dry_left: 'left',
@@ -36,6 +38,8 @@ const TEXT = {
     bed: 'Bett', chamber: 'Kammer', pause: 'Pause', resume: 'Weiter', stop: 'Stopp', light: 'Licht',
     plate_cleared: 'Platte frei', clear_plate: 'Nimm den Druck von der Platte und tipp dann auf „Platte frei“.',
     stop_title: 'Druck stoppen?', stop_text: 'Der Druck lässt sich danach nicht fortsetzen.', cancel: 'Abbrechen',
+    next_plate: 'Nächste Platte drucken', plate_n: 'Platte {n} drucken', next_title: 'Nächste Platte drucken?',
+    plate_n_title: 'Platte {n} drucken?', next_text: 'Das Bett muss leer sein. Der Druck startet sofort.', print: 'Drucken',
     dry: 'Trocknen', dry_title: 'trocknen', dry_filament: 'Filament', dry_temperature: 'Temperatur', dry_duration: 'Dauer',
     dry_rotate: 'Spule beim Trocknen drehen', dry_start: 'Trocknung starten', dry_stop: 'Trocknung beenden',
     dry_close: 'Schließen', dry_running: 'Trocknet bei', dry_running_plain: 'Trocknet', dry_left: 'noch',
@@ -366,7 +370,7 @@ class BambuCard extends HTMLElement {
       watched.map((id) => {
         const s = hass.states[id];
         return s ? [s.state, s.attributes.color, s.attributes.remaining, s.attributes.entity_picture,
-          s.attributes.remote_start, s.attributes.max_temperature] : null;
+          s.attributes.remote_start, s.attributes.max_temperature, s.attributes.plate] : null;
       }),
     ]);
     if (signature === this._signature) return;
@@ -385,7 +389,7 @@ class BambuCard extends HTMLElement {
     const kept = this._dry && drySignature === this._drySignature ? root.querySelector('.ask.drying') : null;
     if (kept) kept.remove();
     this._drySignature = drySignature;
-    root.innerHTML = `<style>${STYLE}</style><div class="card">${inner}</div>${this._asking ? this._question(t) : ''}${
+    root.innerHTML = `<style>${STYLE}</style><div class="card">${inner}</div>${this._asking ? this._question(t, map) : ''}${
       this._dry && !kept ? this._dryer(t, value) : ''}`;
     this._wire(map);
     if (kept) root.appendChild(kept);
@@ -472,6 +476,13 @@ class BambuCard extends HTMLElement {
     // --- buttons
     const buttons = [];
     if (config.controls) {
+      // A further plate of a job with several plates waits in Bambuddy's queue for a start by hand.
+      const next = this._state(map, 'button.next_plate');
+      if (!active && next && next.state !== 'unavailable') {
+        const plate = next.attributes.plate;
+        buttons.push(`<button class="act go" data-do="ask-next">${svg('play')}${
+          esc(plate ? t.plate_n.replace('{n}', plate) : t.next_plate)}</button>`);
+      }
       if (waiting && map['button.plate_cleared']) {
         buttons.push(`<button class="act go" data-do="plate">${svg('check')}${esc(t.plate_cleared)}</button>`);
       }
@@ -564,7 +575,14 @@ class BambuCard extends HTMLElement {
     return `<div class="units">${big.join('')}${rows.length ? `<div class="row">${rows.join('')}</div>` : ''}</div>`;
   }
 
-  _question(t) {
+  _question(t, map) {
+    if (this._asking === 'next') {
+      const plate = ((this._state(map, 'button.next_plate') || {}).attributes || {}).plate;
+      return `<div class="ask" data-do="no"><div role="dialog" aria-modal="true"><h3>${
+        esc(plate ? t.plate_n_title.replace('{n}', plate) : t.next_title)}</h3><p>${
+        esc(t.next_text)}</p><nav><button data-do="no">${esc(t.cancel)}</button><button class="go" data-do="next">${
+        esc(t.print)}</button></nav></div></div>`;
+    }
     return `<div class="ask" data-do="no"><div role="dialog" aria-modal="true"><h3>${esc(t.stop_title)}</h3><p>${
       esc(t.stop_text)}</p><nav><button data-do="no">${esc(t.cancel)}</button><button class="yes" data-do="stop">${
       esc(t.stop)}</button></nav></div></div>`;
@@ -656,7 +674,9 @@ class BambuCard extends HTMLElement {
         if (event.target.closest('[data-do]') !== element) return;
         event.stopPropagation();
         if (action === 'swap') this._view = this._view === 'camera' ? 'cover' : 'camera';
-        else if (action === 'ask') this._asking = true;
+        else if (action === 'ask') this._asking = 'stop';
+        else if (action === 'ask-next') this._asking = 'next';
+        else if (action === 'next') { this._asking = false; this._press(map, 'next_plate'); }
         else if (action === 'no') this._asking = false;
         else if (action === 'dry') this._dryOpen(element.dataset.unit, element.dataset.name);
         else if (action === 'dry-close') this._dry = null;
