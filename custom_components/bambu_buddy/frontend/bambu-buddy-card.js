@@ -25,6 +25,7 @@ const TEXT = {
     empty: 'Empty', drying: 'Drying', external: 'External', external_left: 'Ext. left', external_right: 'Ext. right',
     camera: 'Camera', cover: 'Cover', messages: 'messages', message: 'message', min: 'min', h: 'h',
     editor_printer: 'Printer', editor_show: 'Show', editor_show_printer: 'Printer',
+    editor_picture: 'Picture', editor_job: 'Job and progress',
     editor_camera: 'Camera', editor_controls: 'Controls', editor_temperatures: 'Temperatures',
     editor_external: 'External spools', editor_ams: 'AMS units', editor_no_ams: 'This printer has no AMS unit.',
     editor_theme: 'Appearance', theme_dark: 'Dark, as the app', theme_auto: 'As the dashboard',
@@ -48,6 +49,7 @@ const TEXT = {
     empty: 'Leer', drying: 'Trocknet', external: 'Extern', external_left: 'Ext. links', external_right: 'Ext. rechts',
     camera: 'Kamera', cover: 'Titelbild', messages: 'Meldungen', message: 'Meldung', min: 'min', h: 'h',
     editor_printer: 'Drucker', editor_show: 'Anzeigen', editor_show_printer: 'Drucker',
+    editor_picture: 'Bild', editor_job: 'Auftrag und Fortschritt',
     editor_camera: 'Kamera', editor_controls: 'Steuerung', editor_temperatures: 'Temperaturen',
     editor_external: 'Externe Spulen', editor_ams: 'AMS', editor_no_ams: 'Dieser Drucker hat kein AMS.',
     editor_theme: 'Aussehen', theme_dark: 'Dunkel wie die App', theme_auto: 'Wie das Dashboard',
@@ -308,7 +310,7 @@ class BambuCard extends HTMLElement {
 
   setConfig(config) {
     this._config = {
-      show_printer: true, camera: true, controls: true, temperatures: true, external_spools: true,
+      show_printer: true, picture: true, job: true, camera: true, controls: true, temperatures: true, external_spools: true,
       ...config,
     };
     // 'dark' was the first name of the app look.
@@ -503,9 +505,9 @@ class BambuCard extends HTMLElement {
     return `
       <div class="head"><h2>${esc(deviceName(device))}</h2><span class="model">${esc(device.model || '')}</span>
         <span class="chip ${tone}">${esc(this._label(status))}</span></div>
-      <div class="stage${online ? '' : ' off'}" data-do="${swap ? 'swap' : ''}">${picture}${swap}</div>
+      ${config.picture ? `<div class="stage${online ? '' : ' off'}" data-do="${swap ? 'swap' : ''}">${picture}${swap}</div>` : ''}
       <div class="body">
-        ${lines.length ? `<div class="job">${lines.join('')}</div>` : ''}
+        ${config.job && lines.length ? `<div class="job">${lines.join('')}</div>` : ''}
         ${notes.join('')}
         ${tiles.length ? `<div class="tiles">${tiles.join('')}</div>` : ''}
         ${buttons.length ? `<div class="buttons">${buttons.join('')}</div>` : ''}
@@ -781,6 +783,8 @@ class BambuCardEditor extends HTMLElement {
       </fieldset>
       <fieldset><legend>${esc(t.editor_show)}</legend><div class="ticks">
         ${tick('show_printer', t.editor_show_printer, on('show_printer'))}
+        ${tick('picture', t.editor_picture, on('picture'))}
+        ${tick('job', t.editor_job, on('job'))}
         ${tick('camera', t.editor_camera, on('camera'))}
         ${tick('controls', t.editor_controls, on('controls'))}
         ${tick('temperatures', t.editor_temperatures, on('temperatures'))}
