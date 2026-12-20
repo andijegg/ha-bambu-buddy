@@ -140,6 +140,8 @@ printer: <device id of the printer>
 show_printer: true        # false: AMS and spools only
 ams: [<device id>, ...]   # leave out: every AMS of the printer
 external_spools: true
+picture: true             # false: no cover or camera picture
+job: true                 # false: no job name, progress and times
 camera: true
 controls: true
 temperatures: true
