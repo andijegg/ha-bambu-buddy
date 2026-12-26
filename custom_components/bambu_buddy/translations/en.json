@@ -137,7 +137,8 @@
         "menu_options": {
           "printers": "Choose printers",
           "scope": "What to show",
-          "plate": "Empty plate: AI and sensors"
+          "plate": "Empty plate: AI and sensors",
+          "updater": "Update Bambuddy"
         }
       },
       "printers": {
@@ -165,10 +166,25 @@
           "plate_presence": "Optional: a presence or motion sensor of the room. It only counts when the camera has seen no visit; such sensors often stay on for minutes. Without a camera above, it decides alone.",
           "plate_empty_state": "The sensor's state when the plate is empty, for example \"empty\" for a classifier, or \"off\" for a binary sensor that is on while something lies on the plate."
         }
+      },
+      "updater": {
+        "title": "Update Bambuddy from here",
+        "description": "Optional, for a Bambuddy that runs with Docker Compose. A small helper next to Bambuddy then does the update: it backs up the database, starts the new version and goes back to the old one if that does not start. How to set it up: {docs}\n\nLeave the address empty to only show new versions.",
+        "data": {
+          "updater_url": "Address of the update helper"
+        },
+        "data_description": {
+          "updater_url": "For example 192.168.1.50:8056"
+        }
       }
     },
     "abort": {
       "cannot_connect": "Bambuddy does not answer."
+    },
+    "error": {
+      "invalid_url": "This is not a valid address.",
+      "updater_refused": "The update helper refused. It must allow Home Assistant's address, and the API key needs \"Control Printer\".",
+      "updater_no_answer": "The update helper does not answer at this address."
     }
   },
   "selector": {
@@ -746,6 +762,9 @@
     },
     "no_plate_picture": {
       "message": "There is no camera picture of this printer right now."
+    },
+    "update_failed": {
+      "message": "Bambuddy was not updated: {reason}"
     }
   },
   "issues": {

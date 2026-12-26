@@ -18,7 +18,7 @@ This is a community project. It is not part of Bambuddy and not affiliated with 
 ## Requirements
 
 - Home Assistant 2026.10 or later.
-- Bambuddy 1.3.2 or later, reachable from Home Assistant. Tested with 1.3.2 and 1.4.0.
+- Bambuddy 1.3.2 or later, reachable from Home Assistant. Tested with 1.3.2, 1.4.0 and 1.4.1.
 - An API key or a Bambuddy user. Without the right "Control Printer" the integration is read-only and says so
   under Repairs.
 
@@ -125,6 +125,31 @@ sensors often stay on for minutes. Without a camera it decides alone.
 **It keeps learning.** After every finished print the integration keeps the camera's picture as "occupied", after
 every plate somebody reported clear by hand as "empty": the newest three of each. What the AI itself found empty
 is not kept, so it does not teach itself its own mistakes. Of each kind the newest two pictures go along with a look.
+
+## Updating Bambuddy from Home Assistant
+
+A new Bambuddy release shows up as an update in Home Assistant. Bambuddy cannot update itself in Docker, so the
+"Install" button needs a small helper on the Docker host (Linux with systemd, Docker Compose, Python 3.11 or later).
+Without it, new releases are only shown.
+
+The helper pulls the image, stops Bambuddy, backs up the database and its keys, starts the new version and waits
+until it answers. If it does not, the old image and the old database come back. Bambuddy is away for about half a
+minute; printers go on printing. The newest three backups (`backups/` next to `docker-compose.yml`) and old images are
+kept. Only the Bambuddy service is touched.
+
+On the Docker host, as root, from a copy of this repository:
+
+```bash
+install -D -m 755 updater/bambuddy_updater.py /opt/bambuddy-updater/bambuddy_updater.py
+install -m 600 updater/bambuddy-updater.env.example /etc/bambuddy-updater.env   # then edit it
+install -m 644 updater/bambuddy-updater.service /etc/systemd/system/bambuddy-updater.service
+systemctl daemon-reload && systemctl enable --now bambuddy-updater
+```
+
+In `/etc/bambuddy-updater.env`, `ALLOW` is Home Assistant's address; nobody else may ask. The helper also checks the
+integration's API key with Bambuddy, it needs "Control Printer". It speaks plain HTTP: keep it in your own network.
+
+Then in Home Assistant: Bambu Buddy, Configure, "Update Bambuddy", enter for example `192.168.1.50:8056`.
 
 ## Actions
 

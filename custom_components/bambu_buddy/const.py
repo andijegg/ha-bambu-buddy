@@ -13,6 +13,8 @@ CONF_QUEUE = "queue"
 CONF_MAINTENANCE = "maintenance"
 CONF_STATISTICS = "statistics"
 CONF_AUTO_ACKNOWLEDGE = "auto_acknowledge_minutes"
+# Address of the update helper next to Bambuddy; without one, a new release is only shown.
+CONF_UPDATER_URL = "updater_url"
 
 # A sensor per printer that sees the empty plate: {printer id as text: entity id}.
 CONF_PLATE_SENSORS = "plate_sensors"
@@ -42,6 +44,10 @@ POLL_SERVER = timedelta(minutes=5)
 PLATE_LIGHT_SETTLE = 4
 # After a command, the printer needs a moment before its status shows it.
 COMMAND_SETTLE = 1.5
+
+# An update of Bambuddy: how often to ask the helper, and when to stop asking.
+UPDATER_POLL = 3
+UPDATER_TIMEOUT = 30 * 60
 
 LIVE_BACKOFF_FIRST = 5
 LIVE_BACKOFF_MAX = 300

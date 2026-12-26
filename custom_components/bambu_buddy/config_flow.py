@@ -42,6 +42,7 @@ from .api import (
     BambuPermissionError,
     KeyInfo,
     PrinterInfo,
+    UpdaterClient,
     normalize_url,
 )
 from .const import (
@@ -59,6 +60,7 @@ from .const import (
     CONF_PRINTERS,
     CONF_QUEUE,
     CONF_STATISTICS,
+    CONF_UPDATER_URL,
     DEFAULT_AUTO_ACKNOWLEDGE,
     DEFAULT_PLATE_AI_MINUTES,
     DEFAULT_PLATE_EMPTY_MINUTES,
@@ -78,6 +80,7 @@ _LOGGER = logging.getLogger(__name__)
 
 CONF_REGION = "region"
 CONF_SKIP = "skip"
+UPDATER_DOCS = "https://github.com/andijegg/ha-bambu-buddy#updating-bambuddy-from-home-assistant"
 
 _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 _REGIONS = SelectSelector(SelectSelectorConfig(options=["global", "china"], translation_key="region"))
@@ -508,7 +511,36 @@ class BambuOptionsFlow(OptionsFlow):
     """Configure: which printers, and what to show."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["printers", "scope", "plate"])
+        return self.async_show_menu(step_id="init", menu_options=["printers", "scope", "plate", "updater"])
+
+    async def async_step_updater(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The helper that updates Bambuddy. An empty address turns the button off."""
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            address = str(user_input.get(CONF_UPDATER_URL) or "").strip()
+            if not address:
+                return self.async_create_entry(data={**entry.options, CONF_UPDATER_URL: None})
+            try:
+                updater = UpdaterClient(async_get_clientsession(self.hass), address, entry.data.get(CONF_API_KEY))
+                await updater.status()
+            except ValueError:
+                errors[CONF_UPDATER_URL] = "invalid_url"
+            except BambuAuthError:
+                errors["base"] = "updater_refused"
+            except BambuError:
+                errors["base"] = "updater_no_answer"
+            else:
+                return self.async_create_entry(data={**entry.options, CONF_UPDATER_URL: updater.url})
+        suggested = user_input or {CONF_UPDATER_URL: entry.options.get(CONF_UPDATER_URL)}
+        return self.async_show_form(
+            step_id="updater",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Optional(CONF_UPDATER_URL): str}), suggested
+            ),
+            description_placeholders={"docs": UPDATER_DOCS},
+            errors=errors,
+        )
 
     async def async_step_plate(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """A sensor per printer that sees the empty plate. The fields carry the printers' names."""
@@ -578,7 +610,7 @@ class BambuOptionsFlow(OptionsFlow):
 
     async def async_step_scope(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            # The plate sensors are set in their own step and stay.
+            # What the other steps set stays.
             return self.async_create_entry(data={**self.config_entry.options, **_scope(user_input)})
         return self.async_show_form(
             step_id="scope",

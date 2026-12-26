@@ -40,6 +40,7 @@ from .state import (
     classify,
     result_from_log,
 )
+from .updater import UpdaterClient, UpdaterStatus
 
 __all__ = [
     "DEFAULT_AUTO_ACKNOWLEDGE",
@@ -74,6 +75,8 @@ __all__ = [
     "Statistics",
     "Temperatures",
     "Tray",
+    "UpdaterClient",
+    "UpdaterStatus",
     "classify",
     "normalize_url",
     "result_from_log",

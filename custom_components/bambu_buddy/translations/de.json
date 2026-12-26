@@ -137,7 +137,8 @@
         "menu_options": {
           "printers": "Drucker wählen",
           "scope": "Umfang",
-          "plate": "Leere Platte: KI und Sensoren"
+          "plate": "Leere Platte: KI und Sensoren",
+          "updater": "Bambuddy aktualisieren"
         }
       },
       "printers": {
@@ -165,10 +166,25 @@
           "plate_presence": "Optional: ein Präsenz- oder Bewegungsmelder des Raums. Er zählt nur, wenn die Kamera keinen Besuch gesehen hat; solche Melder bleiben oft minutenlang an. Ohne Kamera oben entscheidet er allein.",
           "plate_empty_state": "Der Zustand des Sensors bei leerer Platte, zum Beispiel „empty“ bei einer Erkennung oder „off“ bei einem Binärsensor, der an ist, solange etwas auf der Platte liegt."
         }
+      },
+      "updater": {
+        "title": "Bambuddy von hier aktualisieren",
+        "description": "Optional, für ein Bambuddy, das mit Docker Compose läuft. Das Update macht dann ein kleiner Dienst neben Bambuddy: Er sichert die Datenbank, startet die neue Version und geht auf die alte zurück, wenn sie nicht startet. So wird er eingerichtet: {docs}\n\nBleibt die Adresse leer, werden neue Versionen nur angezeigt.",
+        "data": {
+          "updater_url": "Adresse des Update-Dienstes"
+        },
+        "data_description": {
+          "updater_url": "Zum Beispiel 192.168.1.50:8056"
+        }
       }
     },
     "abort": {
       "cannot_connect": "Bambuddy antwortet nicht."
+    },
+    "error": {
+      "invalid_url": "Das ist keine gültige Adresse.",
+      "updater_refused": "Der Update-Dienst lehnt ab. Er muss die Adresse von Home Assistant zulassen, und der API-Schlüssel braucht „Drucker steuern“.",
+      "updater_no_answer": "Unter dieser Adresse antwortet kein Update-Dienst."
     }
   },
   "selector": {
@@ -746,6 +762,9 @@
     },
     "no_plate_picture": {
       "message": "Von diesem Drucker gibt es gerade kein Kamerabild."
+    },
+    "update_failed": {
+      "message": "Bambuddy wurde nicht aktualisiert: {reason}"
     }
   },
   "issues": {

@@ -262,7 +262,7 @@ async def test_new_address_is_another_bambuddy(hass: HomeAssistant, setup, bambu
 
 async def test_options_printers(hass: HomeAssistant, setup, bambuddy) -> None:
     result = await hass.config_entries.options.async_init(setup.entry_id)
-    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["printers", "scope", "plate"]
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == ["printers", "scope", "plate", "updater"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "printers"})
     assert result["step_id"] == "printers"
     result = await hass.config_entries.options.async_configure(result["flow_id"], {CONF_PRINTERS: ["2"]})

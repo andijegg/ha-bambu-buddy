@@ -15,8 +15,8 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
-from .api import BambuAuthError, BambuClient, BambuError
-from .const import CARD_URL, CONF_PRINTERS, DOMAIN, PERMISSION_CONTROL
+from .api import BambuAuthError, BambuClient, BambuError, UpdaterClient
+from .const import CARD_URL, CONF_PRINTERS, CONF_UPDATER_URL, DOMAIN, PERMISSION_CONTROL
 from .coordinator import BambuConfigEntry, BambuCoordinator
 from .services import async_setup_services
 
@@ -73,6 +73,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: BambuConfigEntry) -> boo
     chosen = entry.data.get(CONF_PRINTERS)
     printers = [printer for printer in known if chosen is None or printer.id in chosen]
     coordinator = BambuCoordinator(hass, entry, client, printers, version, key_info)
+    if updater_url := entry.options.get(CONF_UPDATER_URL):
+        coordinator.updater = UpdaterClient(async_get_clientsession(hass), updater_url, api_key)
     await coordinator.async_restore()
     await hass.async_add_executor_job(coordinator.hms_texts.load)
     await coordinator.async_config_entry_first_refresh()

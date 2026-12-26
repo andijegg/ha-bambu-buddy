@@ -41,6 +41,7 @@ from .api import (
     ServerUpdate,
     Snapshot,
     Statistics,
+    UpdaterClient,
 )
 from .api.live import PRINTER_MESSAGES, listen
 from .api.plate import PlateLooks, PlateView, PlateWatch
@@ -162,6 +163,8 @@ class BambuCoordinator(DataUpdateCoordinator[dict[int, PrinterData]]):
         )
         self.client = client
         self.version = version
+        # Set when an update helper runs next to Bambuddy.
+        self.updater: UpdaterClient | None = None
         # None: Bambuddy's authentication is off, everything is allowed.
         self.key_info = key_info
         self.printers = {printer.id: printer for printer in printers}
