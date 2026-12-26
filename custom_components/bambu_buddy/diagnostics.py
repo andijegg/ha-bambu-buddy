@@ -8,11 +8,13 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_API_KEY, CONF_URL
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_UPDATER_URL
 from .coordinator import BambuConfigEntry
 
 TO_REDACT = {
     CONF_API_KEY,
     CONF_URL,
+    CONF_UPDATER_URL,
     "serial_number",
     "serial",
     "sn",
@@ -54,7 +56,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: BambuCo
     return {
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
-            "options": dict(entry.options),
+            "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "bambuddy_version": coordinator.version,
         "live_connected": coordinator.live_connected,
